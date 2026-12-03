@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bancada Experimental 6 GHz — Wi-Fi 7 & 5G NR-U (INATEL)</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0b1220; color: #e2e8f0; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; padding: 24px; }
+    .box { max-width: 680px; background: #111b2e; border: 1px solid #1e293b; border-radius: 14px; padding: 28px; }
+    h1 { font-size: 1.35rem; margin: 0 0 8px; color: #38bdf8; }
+    p { color: #94a3b8; font-size: 0.95rem; line-height: 1.5; }
+    .cards { display: grid; gap: 14px; margin-top: 20px; }
+    a { display: block; padding: 16px; background: #0f172a; border: 1px solid #334155; border-radius: 10px; color: #f8fafc; text-decoration: none; transition: 0.2s; }
+    a:hover { border-color: #38bdf8; background: #162238; }
+    strong { display: block; color: #38bdf8; margin-bottom: 4px; }
+    span { font-size: 0.85rem; color: #94a3b8; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h1>Bancada Experimental de Coexistência em 6 GHz</h1>
+    <p>Simuladores interativos 2D da montagem física, cabeamento e configuração entre Wi-Fi 7 (OpenAFC) e 5G NR-U (Amarisoft Callbox Advanced &amp; E64).</p>
+    <div class="cards">
+      <a href="./lab_6_ghz_coexist_ncia_wi_fi_7_eap772_outdoor_openafc_5g_nr_u.html">
+        <strong>Cenário 1 — TP-Link Omada EAP772-Outdoor (GPS Integrado)</strong>
+        <span>Geolocalização GNSS L1 integrada no hardware + OpenAFC + 5G NR-U via ar (OTA).</span>
+      </a>
+      <a href="./lab_6_ghz_coexist_ncia_wi_fi_7_u7_pro_outdoor_geo_via_rede_openafc_5g_nr_u.html">
+        <strong>Cenário 2 — Ubiquiti U7 Pro Outdoor (Geolocalização via Rede)</strong>
+        <span>Coordenadas provisionadas via UniFi Network Controller + OpenAFC + 5G NR-U via ar (OTA).</span>
+      </a>
+    </div>
+  </div>
+</body>
+</html>
