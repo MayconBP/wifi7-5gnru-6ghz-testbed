@@ -6,7 +6,7 @@
   <title>Bancada Experimental 6 GHz — Wi-Fi 7 & 5G NR-U (INATEL)</title>
   <style>
     body { font-family: system-ui, sans-serif; background: #0b1220; color: #e2e8f0; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; padding: 24px; }
-    .box { max-width: 680px; background: #111b2e; border: 1px solid #1e293b; border-radius: 14px; padding: 28px; }
+    .box { max-width: 720px; background: #111b2e; border: 1px solid #1e293b; border-radius: 14px; padding: 28px; }
     h1 { font-size: 1.35rem; margin: 0 0 8px; color: #38bdf8; }
     p { color: #94a3b8; font-size: 0.95rem; line-height: 1.5; }
     .cards { display: grid; gap: 14px; margin-top: 20px; }
@@ -19,7 +19,7 @@
 <body>
   <div class="box">
     <h1>Bancada Experimental de Coexistência em 6 GHz</h1>
-    <p>Simuladores interativos 2D da montagem física, cabeamento e configuração entre Wi-Fi 7 (OpenAFC) e 5G NR-U (Amarisoft Callbox Advanced &amp; E64).</p>
+    <p>Simuladores interativos 2D da montagem física, cabeamento e análise espectral entre Wi-Fi 7 (OpenAFC) e 5G NR-U (Amarisoft Callbox Advanced &amp; E64).</p>
     <div class="cards">
       <a href="./eap772.html">
         <strong>Cenário 1 — TP-Link Omada EAP772-Outdoor (GPS Integrado)</strong>
@@ -28,6 +28,10 @@
       <a href="./u7pro.html">
         <strong>Cenário 2 — Ubiquiti U7 Pro Outdoor (Geolocalização via Rede)</strong>
         <span>Coordenadas provisionadas via UniFi Network Controller + OpenAFC + 5G NR-U via ar (OTA).</span>
+      </a>
+      <a href="./espectro6ghz.html">
+        <strong>Cenário 3 — Análise Espectral, Borda 6425 MHz &amp; Contenção LBT</strong>
+        <span>Simulador PHY/MAC com analisador de espectro (5925–7125 MHz), linha do tempo LBT/EDCA e curva de varredura.</span>
       </a>
     </div>
   </div>
