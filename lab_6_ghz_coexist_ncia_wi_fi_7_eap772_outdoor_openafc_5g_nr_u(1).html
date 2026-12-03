@@ -1,0 +1,1950 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lab 6 GHz: Coexistência Wi-Fi 7 (EAP772-Outdoor + OpenAFC) & 5G NR-U</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            lab: {
+              bg: '#0b1120',
+              card: '#111827',
+              border: '#1e293b',
+              sky: '#38bdf8',
+              emerald: '#10b981',
+              amber: '#f59e0b',
+              purple: '#a855f7'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0b1120; }
+    ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #334155; }
+
+    .rf-bench-bg {
+      background-color: #070d19;
+      background-image:
+        radial-gradient(rgba(56, 189, 248, 0.13) 1px, transparent 1px),
+        linear-gradient(to right, rgba(30, 41, 59, 0.28) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(30, 41, 59, 0.28) 1px, transparent 1px);
+      background-size: 22px 22px, 88px 88px, 88px 88px;
+    }
+
+    @keyframes packetFlow {
+      to { stroke-dashoffset: -40; }
+    }
+    .cable-animated-flow {
+      stroke-dasharray: 8 12;
+      animation: packetFlow 1.05s linear infinite;
+    }
+
+    @keyframes otaPulse {
+      0% { r: 10; opacity: 0.85; }
+      100% { r: 54; opacity: 0; }
+    }
+    .ota-ring-1 { animation: otaPulse 2.4s cubic-bezier(0.16, 1, 0.3, 1) infinite; }
+    .ota-ring-2 { animation: otaPulse 2.4s cubic-bezier(0.16, 1, 0.3, 1) infinite 1.2s; }
+
+    @keyframes satBeam {
+      0%, 100% { opacity: 0.3; }
+      50% { opacity: 0.95; }
+    }
+    .sat-beam-pulse {
+      animation: satBeam 1.8s ease-in-out infinite;
+    }
+
+    @keyframes targetPulse {
+      0%, 100% { opacity: 0.35; }
+      50% { opacity: 1; }
+    }
+    .port-target-ring {
+      animation: targetPulse 1.1s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="bg-lab-bg text-slate-100 font-sans min-h-screen flex flex-col">
+
+  <!-- CABEÇALHO -->
+  <header class="bg-lab-card/95 border-b border-lab-border px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-30 backdrop-blur">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-sky-500/15 border border-sky-400/40 flex items-center justify-center text-lab-sky shrink-0">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8.111 16.404a5.5 5.5 0 017.778 0M12 20h.01m-7.08-7.071c3.904-3.905 10.236-3.905 14.141 0M1.394 9.393c5.857-5.857 15.355-5.857 21.213 0" />
+        </svg>
+      </div>
+      <div>
+        <div class="flex flex-wrap items-center gap-2">
+          <h1 class="text-sm sm:text-base font-bold text-white tracking-tight">
+            Lab 6 GHz: Coexistência Wi-Fi 7 (EAP772-Outdoor + OpenAFC) &amp; 5G NR-U
+          </h1>
+          <span id="progress-badge" class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-lab-emerald border border-emerald-500/40 font-semibold">
+            Progresso: 0 / 5 Etapas
+          </span>
+        </div>
+        <p class="text-xs text-slate-400 mt-0.5">
+          Bancada OTA Via Ar (Sem Combinador RF) • GNSS/GPS L1 Integrado no Hardware • INATEL
+        </p>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <div class="flex items-center bg-lab-bg border border-lab-border rounded-xl p-1 text-xs">
+        <button id="btn-mode-guided" type="button" class="px-2.5 py-1 rounded-lg bg-sky-600 text-white font-semibold transition cursor-pointer">
+          Modo Guiado Passo-a-Passo
+        </button>
+        <button id="btn-mode-free" type="button" class="px-2.5 py-1 rounded-lg text-slate-300 hover:text-white font-medium transition cursor-pointer">
+          Modo Livre / Desbloquear Tudo
+        </button>
+      </div>
+
+      <button id="btn-reset-bench" type="button" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-rose-950/80 hover:border-rose-600/50 hover:text-rose-200 text-slate-200 text-xs font-semibold border border-lab-border transition cursor-pointer">
+        Reiniciar Bancada
+      </button>
+    </div>
+  </header>
+
+  <!-- Toast de Notificação -->
+  <div id="toast-alert" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-lab-card border border-sky-400/60 text-xs text-white shadow-2xl"></div>
+
+  <!-- CONTEÚDO PRINCIPAL -->
+  <main class="flex-1 grid grid-cols-1 xl:grid-cols-12 gap-4 p-3 sm:p-5 max-w-[1920px] w-full mx-auto">
+
+    <!-- COLUNA ESQUERDA (7 COLUNAS): BANCADA FÍSICA INTERATIVA + CABOS SVG -->
+    <section class="xl:col-span-7 flex flex-col gap-3">
+
+      <!-- Bandeja de Equipamentos da Etapa + Legenda -->
+      <div class="bg-lab-card border border-lab-border rounded-2xl p-3 flex flex-wrap items-center justify-between gap-3">
+        <div id="step-hardware-tray" class="flex flex-wrap items-center gap-2"></div>
+
+        <div class="flex flex-wrap items-center gap-3 text-[11px]">
+          <span class="flex items-center gap-1.5 text-lab-sky">
+            <span class="w-3.5 h-1 rounded bg-lab-sky inline-block"></span> Cat6A Ethernet
+          </span>
+          <span class="flex items-center gap-1.5 text-lab-emerald">
+            <span class="w-3.5 h-1 rounded bg-lab-emerald inline-block"></span> PoE+ 48V (802.3at)
+          </span>
+          <span class="flex items-center gap-1.5 text-lab-amber">
+            <span class="w-2.5 h-2.5 rounded-full border border-lab-amber inline-block"></span> Enlace OTA Via Ar
+          </span>
+        </div>
+      </div>
+
+      <!-- Barra de Status da Conexão -->
+      <div class="bg-lab-card/90 border border-lab-border rounded-xl px-3.5 py-2 flex items-center justify-between text-xs">
+        <span id="wiring-prompt" class="text-slate-300">
+          Clique ou arraste de uma porta iluminada até a porta de destino para conectar os cabos.
+        </span>
+        <button id="btn-cancel-wire" type="button" class="hidden text-lab-amber hover:underline font-mono text-[11px] cursor-pointer">
+          Cancelar (Esc)
+        </button>
+      </div>
+
+      <!-- PALCO SVG DA BANCADA EXPERIMENTAL (viewBox 980x630) -->
+      <div class="relative w-full rf-bench-bg rounded-2xl border border-lab-border overflow-hidden shadow-xl">
+        <svg id="bench-svg" viewBox="0 0 980 630" class="w-full h-auto block select-none touch-none">
+          <defs>
+            <linearGradient id="ip68Body" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#1e293b" />
+              <stop offset="100%" stop-color="#0f172a" />
+            </linearGradient>
+          </defs>
+
+          <!-- ZONAS VERTICAIS DA BANCADA -->
+          <rect x="12" y="16" width="296" height="602" rx="16" fill="rgba(17,24,39,0.45)" stroke="#1e293b" stroke-dasharray="4 4" />
+          <text x="24" y="38" fill="#64748b" font-size="10" font-family="JetBrains Mono, monospace" font-weight="600">PLANO DE CONTROLE &amp; OPENAFC</text>
+
+          <rect x="324" y="16" width="312" height="602" rx="16" fill="rgba(17,24,39,0.45)" stroke="#1e293b" stroke-dasharray="4 4" />
+          <text x="338" y="38" fill="#64748b" font-size="10" font-family="JetBrains Mono, monospace" font-weight="600">COMUTAÇÃO 2.5GbE &amp; PoE+</text>
+
+          <rect x="648" y="16" width="320" height="602" rx="16" fill="rgba(17,24,39,0.45)" stroke="#1e293b" stroke-dasharray="4 4" />
+          <text x="662" y="38" fill="#64748b" font-size="10" font-family="JetBrains Mono, monospace" font-weight="600">RÁDIOS 6 GHz • PROPAGAÇÃO OTA</text>
+
+          <!-- Nota Didática sobre GPS Integrado & OTA (Topo Esquerdo, acima do PC) -->
+          <g transform="translate(20, 50)">
+            <rect x="0" y="0" width="280" height="82" rx="12" fill="rgba(16,185,129,0.08)" stroke="rgba(16,185,129,0.32)" />
+            <text x="12" y="20" fill="#34d399" font-size="10.5" font-family="Inter, sans-serif" font-weight="700">🛰️ GPS L1 Integrado no EAP772-Outdoor</text>
+            <text x="12" y="36" fill="#cbd5e1" font-size="9.5" font-family="Inter, sans-serif">Receptor GNSS L1 (1575.42 MHz) + antena 3 dBi</text>
+            <text x="12" y="50" fill="#cbd5e1" font-size="9.5" font-family="Inter, sans-serif">interna: envia coords direto ao OpenAFC sem cabos.</text>
+            <text x="12" y="68" fill="#fbbf24" font-size="9.5" font-family="Inter, sans-serif" font-weight="600">📡 Teste Via Ar (OTA — Sem Combinador RF)</text>
+          </g>
+
+          <!-- ===============================================================
+               1) PC HOST UBUNTU 22.04 LTS: x=20, y=145, w=280, h=205
+               Porta pc_eth0 (ETH0) centrada em (252, 305)
+               =============================================================== -->
+          <g id="svg-dev-pc" opacity="0.32">
+            <rect x="20" y="145" width="280" height="205" rx="14" fill="#111827" stroke="#334155" stroke-width="1.6" />
+            <rect x="20" y="145" width="280" height="32" rx="14" fill="#172033" />
+            <circle id="led-pc" cx="38" cy="161" r="5" fill="#475569" />
+            <text x="52" y="165" fill="#f8fafc" font-size="11.5" font-family="Inter, sans-serif" font-weight="700">PC Host Ubuntu 22.04 LTS</text>
+            <text x="234" y="165" fill="#38bdf8" font-size="9.5" font-family="JetBrains Mono, monospace">.10.1/24</text>
+
+            <!-- Stack Docker Local -->
+            <rect x="34" y="188" width="252" height="78" rx="10" fill="#0b1120" stroke="#1e293b" />
+            <text x="46" y="206" fill="#94a3b8" font-size="9.5" font-family="JetBrains Mono, monospace">DOCKER STACK LOCAL:</text>
+            <text id="svg-pc-afc-status" x="46" y="223" fill="#f59e0b" font-size="10" font-family="JetBrains Mono, monospace">• afc-server: PARADO</text>
+            <text id="svg-pc-rbc-status" x="46" y="240" fill="#f59e0b" font-size="10" font-family="JetBrains Mono, monospace">• rbc-db (FS ANATEL): PARADO</text>
+            <text x="46" y="256" fill="#64748b" font-size="9" font-family="JetBrains Mono, monospace">API: :8000/api/v1/availableSpectrumInquiry</text>
+
+            <!-- Área dedicada NIC 2.5GbE à esquerda e slot ETH0 à direita -->
+            <rect x="34" y="276" width="164" height="58" rx="9" fill="#0b1120" stroke="#1e293b" />
+            <text x="46" y="298" fill="#cbd5e1" font-size="10.5" font-family="Inter, sans-serif" font-weight="600">NIC 2.5GbE Base-T</text>
+            <text x="46" y="315" fill="#64748b" font-size="9.5" font-family="JetBrains Mono, monospace">IP: 192.168.10.1/24</text>
+
+            <!-- PORTA pc_eth0: centro (252, 305) -->
+            <g class="port-node" data-port="pc_eth0" transform="translate(252, 305)">
+              <rect x="-44" y="-22" width="88" height="44" rx="8" fill="transparent" style="cursor:pointer; pointer-events:all;" />
+              <rect class="port-ring port-target-ring hidden" x="-42" y="-26" width="84" height="52" rx="10" fill="none" stroke="#f59e0b" stroke-width="2" pointer-events="none" />
+              <rect class="port-box" x="-38" y="-22" width="76" height="44" rx="8" fill="#0b1120" stroke="#38bdf8" stroke-width="2" pointer-events="none" />
+              <rect x="-12" y="-14" width="24" height="14" rx="2" fill="rgba(56,189,248,0.22)" stroke="#38bdf8" stroke-width="1.3" pointer-events="none" />
+              <text x="0" y="13" text-anchor="middle" fill="#38bdf8" font-size="9.5" font-family="JetBrains Mono, monospace" font-weight="700" pointer-events="none">ETH0</text>
+            </g>
+          </g>
+
+          <!-- ===============================================================
+               MAPA DE CABOS DA BANCADA: x=20, y=365, w=280, h=245
+               =============================================================== -->
+          <g transform="translate(20, 365)">
+            <rect x="0" y="0" width="280" height="245" rx="14" fill="#111827" stroke="#1e293b" />
+            <text x="14" y="25" fill="#94a3b8" font-size="10.5" font-family="JetBrains Mono, monospace" font-weight="700">MAPA DE CABOS DA BANCADA</text>
+            <line x1="14" y1="35" x2="266" y2="35" stroke="#1e293b" />
+
+            <text x="14" y="58" fill="#38bdf8" font-size="10" font-family="JetBrains Mono, monospace" font-weight="600">1. Cat6A #1 (2.5GbE):</text>
+            <text x="26" y="73" fill="#cbd5e1" font-size="9.5" font-family="JetBrains Mono, monospace">PC [ETH0] ↔ Switch [P1]</text>
+
+            <text x="14" y="96" fill="#38bdf8" font-size="10" font-family="JetBrains Mono, monospace" font-weight="600">2. Cat6A #2 (Dados PoE):</text>
+            <text x="26" y="111" fill="#cbd5e1" font-size="9.5" font-family="JetBrains Mono, monospace">Switch [P2] ↔ Injetor [LAN IN]</text>
+
+            <text x="14" y="134" fill="#10b981" font-size="10" font-family="JetBrains Mono, monospace" font-weight="600">3. PoE+ 48V (802.3at):</text>
+            <text x="26" y="149" fill="#cbd5e1" font-size="9.5" font-family="JetBrains Mono, monospace">Injetor [PoE+ OUT] ↔ EAP772 [PoE IN]</text>
+
+            <text x="14" y="172" fill="#38bdf8" font-size="10" font-family="JetBrains Mono, monospace" font-weight="600">4. Cat6A #3 (Controle 5G):</text>
+            <text x="26" y="187" fill="#cbd5e1" font-size="9.5" font-family="JetBrains Mono, monospace">Switch [P3] ↔ Callbox [ETH CTRL]</text>
+
+            <text x="14" y="210" fill="#38bdf8" font-size="10" font-family="JetBrains Mono, monospace" font-weight="600">5. Cat6A #4 (Controle UE):</text>
+            <text x="26" y="225" fill="#cbd5e1" font-size="9.5" font-family="JetBrains Mono, monospace">Switch [P4] ↔ E64 [ETH CTRL]</text>
+          </g>
+
+          <!-- ===============================================================
+               2) SWITCH 2.5GbE (5 PORTAS): x=335, y=145, w=290, h=195
+               Portas 2x2: P1(410,232), P2(550,232), P3(410,298), P4(550,298)
+               =============================================================== -->
+          <g id="svg-dev-switch" opacity="0.32">
+            <rect x="335" y="145" width="290" height="195" rx="14" fill="#111827" stroke="#334155" stroke-width="1.6" />
+            <rect x="335" y="145" width="290" height="32" rx="14" fill="#172033" />
+            <circle id="led-switch" cx="353" cy="161" r="5" fill="#475569" />
+            <text x="367" y="165" fill="#f8fafc" font-size="11.5" font-family="Inter, sans-serif" font-weight="700">Switch 2.5GbE (5 Portas)</text>
+            <text x="352" y="194" fill="#94a3b8" font-size="9.5" font-family="Inter, sans-serif">Comutação Ethernet 2.5 Gbps (VLAN 10)</text>
+
+            <!-- PORTA sw_p1: centro (410, 232) -->
+            <g class="port-node" data-port="sw_p1" transform="translate(410, 232)">
+              <rect x="-56" y="-24" width="112" height="48" rx="9" fill="transparent" style="cursor:pointer; pointer-events:all;" />
+              <rect class="port-ring port-target-ring hidden" x="-58" y="-26" width="116" height="52" rx="10" fill="none" stroke="#f59e0b" stroke-width="2" pointer-events="none" />
+              <rect class="port-box" x="-54" y="-22" width="108" height="44" rx="8" fill="#0b1120" stroke="#38bdf8" stroke-width="2" pointer-events="none" />
+              <rect x="-42" y="-12" width="20" height="13" rx="2" fill="rgba(56,189,248,0.2)" stroke="#38bdf8" stroke-width="1.2" pointer-events="none" />
+              <text x="-12" y="-2" fill="#38bdf8" font-size="10" font-family="JetBrains Mono, monospace" font-weight="700" pointer-events="none">P1</text>
+              <text x="-42" y="13" fill="#64748b" font-size="8.5" font-family="JetBrains Mono, monospace" pointer-events="none">PC Ubuntu</text>
+            </g>
+
+            <!-- PORTA sw_p2: centro (550, 232) -->
+            <g class="port-node" data-port="sw_p2" transform="translate(550, 232)">
+              <rect x="-56" y="-24" width="112" height="48" rx="9" fill="transparent" style="cursor:pointer; pointer-events:all;" />
+              <rect class="port-ring port-target-ring hidden" x="-58" y="-26" width="116" height="52" rx="10" fill="none" stroke="#f59e0b" stroke-width="2" pointer-events="none" />
+              <rect class="port-box" x="-54" y="-22" width="108" height="44" rx="8" fill="#0b1120" stroke="#38bdf8" stroke-width="2" pointer-events="none" />
+              <rect x="-42" y="-12" width="20" height="13" rx="2" fill="rgba(56,189,248,0.2)" stroke="#38bdf8" stroke-width="1.2" pointer-events="none" />
+              <text x="-12" y="-2" fill="#38bdf8" font-size="10" font-family="JetBrains Mono, monospace" font-weight="700" pointer-events="none">P2</text>
+              <text x="-42" y="13" fill="#64748b" font-size="8.5" font-family="JetBrains Mono, monospace" pointer-events="none">Injetor PoE</text>
+            </g>
+
+            <!-- PORTA sw_p3: centro (410, 298) -->
+            <g class="port-node" data-port="sw_p3" transform="translate(410, 298)">
+              <rect x="-56" y="-24" width="112" height="48" rx="9" fill="transparent" style="cursor:pointer; pointer-events:all;" />
+              <rect class="port-ring port-target-ring hidden" x="-58" y="-26" width="116" height="52" rx="10" fill="none" stroke="#f59e0b" stroke-width="2" pointer-events="none" />
+              <rect class="port-box" x="-54" y="-22" width="108" height="44" rx="8" fill="#0b1120" stroke="#38bdf8" stroke-width="2" pointer-events="none" />
+              <rect x="-42" y="-12" width="20" height="13" rx="2" fill="rgba(56,189,248,0.2)" stroke="#38bdf8" stroke-width="1.2" pointer-events="none" />
+              <text x="-12" y="-2" fill="#38bdf8" font-size="10" font-family="JetBrains Mono, monospace" font-weight="700" pointer-events="none">P3</text>
+              <text x="-42" y="13" fill="#64748b" font-size="8.5" font-family="JetBrains Mono, monospace" pointer-events="none">Callbox 5G</text>
+            </g>
+
+            <!-- PORTA sw_p4: centro (550, 298) -->
+            <g class="port-node" data-port="sw_p4" transform="translate(550, 298)">
+              <rect x="-56" y="-24" width="112" height="48" rx="9" fill="transparent" style="cursor:pointer; pointer-events:all;" />
+              <rect class="port-ring port-target-ring hidden" x="-58" y="-26" width="116" height="52" rx="10" fill="none" stroke="#f59e0b" stroke-width="2" pointer-events="none" />
+              <rect class="port-box" x="-54" y="-22" width="108" height="44" rx="8" fill="#0b1120" stroke="#38bdf8" stroke-width="2" pointer-events="none" />
+              <rect x="-42" y="-12" width="20" height="13" rx="2" fill="rgba(56,189,248,0.2)" stroke="#38bdf8" stroke-width="1.2" pointer-events="none" />
+              <text x="-12" y="-2" fill="#38bdf8" font-size="10" font-family="JetBrains Mono, monospace" font-weight="700" pointer-events="none">P4</text>
+              <text x="-42" y="13" fill="#64748b" font-size="8.5" font-family="JetBrains Mono, monospace" pointer-events="none">Amarisoft E64</text>
+            </g>
+          </g>
+
+          <!-- ===============================================================
+               3) INJETOR PoE+ 802.3at: x=335, y=365, w=290, h=135
+               Portas: poe_in (410, 452) e poe_out (550, 452)
+               =============================================================== -->
+          <g id="svg-dev-poe" opacity="0.32">
+            <rect x="335" y="365" width="290" height="135" rx="14" fill="#111827" stroke="#334155" stroke-width="1.6" />
+            <rect x="335" y="365" width="290" height="32" rx="14" fill="#172033" />
+            <circle id="led-poe" cx="353" cy="381" r="5" fill="#475569" />
+            <text x="367" y="385" fill="#f8fafc" font-size="11.5" font-family="Inter, sans-serif" font-weight="700">Injetor PoE+ 802.3at</text>
+            <text x="580" y="385" fill="#10b981" font-size="9.5" font-family="JetBrains Mono, monospace" font-weight="700">30W</text>
+            <text x="352" y="413" fill="#94a3b8" font-size="9.5" font-family="Inter, sans-serif">Injeta 48V DC + Dados 2.5GbE no EAP772</text>
+
+            <!-- PORTA poe_in (LAN IN): centro (410, 452) -->
+            <g class="port-node" data-port="poe_in" transform="translate(410, 452)">
+              <rect x="-56" y="-26" width="112" height="52" rx="9" fill="transparent" style="cursor:pointer; pointer-events:all;" />
+              <rect class="port-ring port-target-ring hidden" x="-58" y="-28" width="116" height="56" rx="10" fill="none" stroke="#f59e0b" stroke-width="2" pointer-events="none" />
+              <rect class="port-box" x="-54" y="-24" width="108" height="48" rx="8" fill="#0b1120" stroke="#38bdf8" stroke-width="2" pointer-events="none" />
+              <text x="0" y="-3" text-anchor="middle" fill="#38bdf8" font-size="10" font-family="JetBrains Mono, monospace" font-weight="700" pointer-events="none">LAN IN</text>
+              <text x="0" y="13" text-anchor="middle" fill="#64748b" font-size="8.5" font-family="JetBrains Mono, monospace" pointer-events="none">Dados Switch</text>
+            </g>
+
+            <!-- PORTA poe_out (PoE+ OUT): centro (550, 452) -->
+            <g class="port-node" data-port="poe_out" transform="translate(550, 452)">
+              <rect x="-56" y="-26" width="112" height="52" rx="9" fill="transparent" style="cursor:pointer; pointer-events:all;" />
+              <rect class="port-ring port-target-ring hidden" x="-58" y="-28" width="116" height="56" rx="10" fill="none" stroke="#f59e0b" stroke-width="2" pointer-events="none" />
+              <rect class="port-box" x="-54" y="-24" width="108" height="48" rx="8" fill="#0b1120" stroke="#10b981" stroke-width="2" pointer-events="none" />
+              <text x="0" y="-3" text-anchor="middle" fill="#10b981" font-size="10" font-family="JetBrains Mono, monospace" font-weight="700" pointer-events="none">PoE+ OUT</text>
+              <text x="0" y="13" text-anchor="middle" fill="#34d399" font-size="8.5" font-family="JetBrains Mono, monospace" pointer-events="none">48V DC + Dados</text>
+            </g>
+          </g>
+
+          <!-- ===============================================================
+               4) TP-LINK OMADA EAP772-OUTDOOR: x=660, y=145, w=300, h=175
+               Porta ap_poe (2.5G PoE+ IN) centrada em (735, 282)
+               =============================================================== -->
+          <g id="svg-dev-ap" opacity="0.32">
+            <!-- 4 Antenas externas Wi-Fi Tri-Band no topo -->
+            <rect x="684" y="128" width="9" height="20" rx="3" fill="#334155" stroke="#475569" />
+            <rect x="734" y="128" width="9" height="20" rx="3" fill="#334155" stroke="#475569" />
+            <rect x="876" y="128" width="9" height="20" rx="3" fill="#334155" stroke="#475569" />
+            <rect x="922" y="128" width="9" height="20" rx="3" fill="#334155" stroke="#475569" />
+
+            <!-- Carcaça IP68 -->
+            <rect x="660" y="145" width="300" height="175" rx="16" fill="url(#ip68Body)" stroke="#38bdf8" stroke-width="1.6" />
+            <rect x="660" y="145" width="300" height="30" rx="16" fill="#162238" />
+            <circle id="led-ap" cx="677" cy="160" r="5" fill="#475569" />
+            <text id="svg-ap-title" x="690" y="164" fill="#ffffff" font-size="11" font-family="Inter, sans-serif" font-weight="700">TP-Link Omada EAP772-Outdoor</text>
+            <rect x="904" y="151" width="44" height="17" rx="5" fill="rgba(56,189,248,0.16)" stroke="rgba(56,189,248,0.4)" />
+            <text x="926" y="163" text-anchor="middle" fill="#38bdf8" font-size="8.8" font-family="JetBrains Mono, monospace" font-weight="700">IP68</text>
+
+            <!-- Módulo GNSS L1 Integrado -->
+            <rect x="674" y="183" width="272" height="64" rx="9" fill="#091322" stroke="#10b981" stroke-width="1.2" />
+            <text x="684" y="198" fill="#34d399" font-size="9.2" font-family="JetBrains Mono, monospace" font-weight="700">GNSS L1 1575.42 MHz + ANT. 3 dBi INTERNA</text>
+            <text id="svg-gps-coords" x="684" y="215" fill="#10b981" font-size="10" font-family="JetBrains Mono, monospace" font-weight="700">3D FIX: -22.2571° S, -45.7034° W</text>
+            <text id="svg-afc-grant-label" x="684" y="233" fill="#fbbf24" font-size="9.2" font-family="JetBrains Mono, monospace">Modo Rádio: LPI 24 dBm (Aguardando AFC)</text>
+
+            <!-- Satélite animado sem fio -->
+            <g id="svg-sat-group" class="sat-beam-pulse" transform="translate(906, 190)">
+              <circle cx="18" cy="14" r="11" fill="rgba(16,185,129,0.15)" stroke="#10b981" stroke-dasharray="2 2" />
+              <text x="18" y="18" text-anchor="middle" font-size="11">🛰️</text>
+            </g>
+
+            <!-- PORTA ap_poe (2.5G PoE+ IN): centro (735, 282) -->
+            <g class="port-node" data-port="ap_poe" transform="translate(735, 282)">
+              <rect x="-62" y="-23" width="124" height="46" rx="9" fill="transparent" style="cursor:pointer; pointer-events:all;" />
+              <rect class="port-ring port-target-ring hidden" x="-64" y="-25" width="128" height="50" rx="10" fill="none" stroke="#f59e0b" stroke-width="2" pointer-events="none" />
+              <rect class="port-box" x="-60" y="-21" width="120" height="42" rx="8" fill="#0b1120" stroke="#10b981" stroke-width="2" pointer-events="none" />
+              <text x="0" y="-3" text-anchor="middle" fill="#10b981" font-size="9.5" font-family="JetBrains Mono, monospace" font-weight="700" pointer-events="none">2.5G PoE+ IN</text>
+              <text x="0" y="11" text-anchor="middle" fill="#64748b" font-size="8.2" font-family="JetBrains Mono, monospace" pointer-events="none">802.3at 48V</text>
+            </g>
+
+            <!-- Ponto de Irradiação OTA 6 GHz -->
+            <g transform="translate(885, 282)">
+              <circle cx="0" cy="0" r="18" fill="rgba(56,189,248,0.14)" stroke="#38bdf8" stroke-width="1.4" />
+              <text x="0" y="3" text-anchor="middle" fill="#38bdf8" font-size="8.8" font-family="JetBrains Mono, monospace" font-weight="700">OTA 6G</text>
+            </g>
+          </g>
+
+          <!-- ===============================================================
+               5) AMARISOFT CALLBOX ADVANCED: x=660, y=340, w=300, h=125
+               Porta cb_eth (ETH CTRL) centrada em (735, 428)
+               =============================================================== -->
+          <g id="svg-dev-callbox" opacity="0.32">
+            <rect x="660" y="340" width="300" height="125" rx="14" fill="#111827" stroke="#334155" stroke-width="1.6" />
+            <rect x="660" y="340" width="300" height="28" rx="14" fill="#172033" />
+            <circle id="led-callbox" cx="677" cy="354" r="5" fill="#475569" />
+            <text x="690" y="358" fill="#ffffff" font-size="11" font-family="Inter, sans-serif" font-weight="700">Amarisoft Callbox Advanced</text>
+            <text x="892" y="358" fill="#f59e0b" font-size="9.2" font-family="JetBrains Mono, monospace" font-weight="700">5G NR-U</text>
+
+            <text id="svg-cb-status" x="675" y="388" fill="#f59e0b" font-size="9.8" font-family="JetBrains Mono, monospace">gNB Banda n96: STANDBY</text>
+
+            <!-- PORTA cb_eth (ETH CTRL): centro (735, 428) -->
+            <g class="port-node" data-port="cb_eth" transform="translate(735, 428)">
+              <rect x="-62" y="-22" width="124" height="44" rx="8" fill="transparent" style="cursor:pointer; pointer-events:all;" />
+              <rect class="port-ring port-target-ring hidden" x="-64" y="-24" width="128" height="48" rx="10" fill="none" stroke="#f59e0b" stroke-width="2" pointer-events="none" />
+              <rect class="port-box" x="-60" y="-20" width="120" height="40" rx="8" fill="#0b1120" stroke="#38bdf8" stroke-width="2" pointer-events="none" />
+              <text x="0" y="4" text-anchor="middle" fill="#38bdf8" font-size="9.5" font-family="JetBrains Mono, monospace" font-weight="700" pointer-events="none">ETH CTRL</text>
+            </g>
+
+            <!-- Antena SMA OTA -->
+            <g transform="translate(885, 428)">
+              <rect x="-52" y="-18" width="104" height="36" rx="8" fill="rgba(245,158,11,0.12)" stroke="#f59e0b" stroke-width="1.3" />
+              <text x="0" y="4" text-anchor="middle" fill="#fbbf24" font-size="8.8" font-family="JetBrains Mono, monospace" font-weight="700">SMA 6GHz (OTA)</text>
+            </g>
+          </g>
+
+          <!-- ===============================================================
+               6) AMARISOFT E64 SANDBOX: x=660, y=485, w=300, h=125
+               Porta e64_eth (ETH CTRL) centrada em (735, 573)
+               =============================================================== -->
+          <g id="svg-dev-e64" opacity="0.32">
+            <rect x="660" y="485" width="300" height="125" rx="14" fill="#111827" stroke="#334155" stroke-width="1.6" />
+            <rect x="660" y="485" width="300" height="28" rx="14" fill="#172033" />
+            <circle id="led-e64" cx="677" cy="499" r="5" fill="#475569" />
+            <text x="690" y="503" fill="#ffffff" font-size="11" font-family="Inter, sans-serif" font-weight="700">Amarisoft E64 Sandbox</text>
+            <text id="svg-e64-ue-tag" x="900" y="503" fill="#a855f7" font-size="9.2" font-family="JetBrains Mono, monospace" font-weight="700">16 UEs</text>
+
+            <text id="svg-e64-status" x="675" y="533" fill="#a855f7" font-size="9.8" font-family="JetBrains Mono, monospace">Simulador Multi-UE NR-U: STANDBY</text>
+
+            <!-- PORTA e64_eth (ETH CTRL): centro (735, 573) -->
+            <g class="port-node" data-port="e64_eth" transform="translate(735, 573)">
+              <rect x="-62" y="-22" width="124" height="44" rx="8" fill="transparent" style="cursor:pointer; pointer-events:all;" />
+              <rect class="port-ring port-target-ring hidden" x="-64" y="-24" width="128" height="48" rx="10" fill="none" stroke="#f59e0b" stroke-width="2" pointer-events="none" />
+              <rect class="port-box" x="-60" y="-20" width="120" height="40" rx="8" fill="#0b1120" stroke="#38bdf8" stroke-width="2" pointer-events="none" />
+              <text x="0" y="4" text-anchor="middle" fill="#38bdf8" font-size="9.5" font-family="JetBrains Mono, monospace" font-weight="700" pointer-events="none">ETH CTRL</text>
+            </g>
+
+            <!-- Antena SMA OTA -->
+            <g transform="translate(885, 573)">
+              <rect x="-52" y="-18" width="104" height="36" rx="8" fill="rgba(168,85,247,0.14)" stroke="#a855f7" stroke-width="1.3" />
+              <text x="0" y="4" text-anchor="middle" fill="#d8b4fe" font-size="8.8" font-family="JetBrains Mono, monospace" font-weight="700">SMA 6GHz (OTA)</text>
+            </g>
+          </g>
+
+          <!-- CAMADA DE ONDAS OTA VIA AR (pointer-events="none") -->
+          <g id="svg-ota-waves-layer" pointer-events="none"></g>
+
+          <!-- CAMADA DE CABOS CONECTADOS (pointer-events="none") -->
+          <g id="svg-cables-layer" pointer-events="none"></g>
+
+          <!-- CAMADA DE PRÉ-VISUALIZAÇÃO DO CABO AO ARRASTAR/MOVER MOUSE (pointer-events="none") -->
+          <g id="svg-preview-layer" pointer-events="none"></g>
+        </svg>
+      </div>
+    </section>
+
+    <!-- COLUNA DIREITA (5 COLUNAS): GUIA INTERCALADO + ESPECTRO/RF + ARQUIVOS CONFIG -->
+    <section class="xl:col-span-5 bg-lab-card border border-lab-border rounded-2xl flex flex-col overflow-hidden shadow-xl">
+
+      <!-- Navegação de 3 Abas -->
+      <div class="grid grid-cols-3 bg-lab-bg/80 border-b border-lab-border p-1.5 gap-1.5">
+        <button type="button" data-tab="tab-guide" class="tab-nav-btn py-2 px-2.5 rounded-xl text-xs font-semibold bg-sky-600 text-white transition cursor-pointer">
+          Guia &amp; Terminal
+        </button>
+        <button type="button" data-tab="tab-rf" class="tab-nav-btn py-2 px-2.5 rounded-xl text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer">
+          Parâmetros RF, GPS &amp; Espectro
+        </button>
+        <button type="button" data-tab="tab-files" class="tab-nav-btn py-2 px-2.5 rounded-xl text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer">
+          Arquivos Config &amp; JSON
+        </button>
+      </div>
+
+      <!-- ABA 1: GUIA & TERMINAL -->
+      <div id="tab-guide" class="tab-pane flex-1 flex flex-col p-4 gap-3 overflow-y-auto">
+
+        <!-- Card da Etapa Atual -->
+        <div class="bg-lab-bg border border-lab-border rounded-xl p-3.5">
+          <div class="flex items-center justify-between mb-1.5">
+            <span id="ui-step-badge" class="text-[10px] font-mono font-bold uppercase tracking-wider text-lab-sky">
+              ETAPA 1 DE 5 • INFRAESTRUTURA DE REDE
+            </span>
+            <div id="ui-step-pills" class="flex gap-1"></div>
+          </div>
+
+          <h2 id="ui-step-title" class="text-sm font-bold text-white mb-1">
+            Instalar PC Ubuntu 22.04 e Switch 2.5GbE
+          </h2>
+          <p id="ui-step-desc" class="text-xs text-slate-300 leading-relaxed mb-3">
+            Adicione o PC Ubuntu e o Switch 2.5GbE, conecte o Cabo Cat6A #1 entre PC [ETH0] e Switch [P1] e configure o IP estático 192.168.10.1/24.
+          </p>
+
+          <!-- Checklist da Etapa + Botão Atalho de Cabo -->
+          <div id="ui-step-checklist" class="space-y-1.5 text-xs border-t border-lab-border pt-2.5"></div>
+        </div>
+
+        <!-- Comandos da Etapa -->
+        <div class="bg-lab-bg border border-lab-border rounded-xl p-3">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[11px] font-semibold text-slate-300">Comando da etapa atual:</span>
+            <button id="btn-fill-command" type="button" class="px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 text-lab-sky border border-sky-400/40 text-[11px] font-mono font-semibold transition cursor-pointer">
+              Preencher Comando
+            </button>
+          </div>
+          <div id="ui-quick-commands" class="flex flex-col gap-1.5"></div>
+        </div>
+
+        <!-- Terminal SSH Interativo -->
+        <div class="flex-1 flex flex-col bg-[#050914] border border-lab-border rounded-xl overflow-hidden min-h-[245px]">
+          <div class="px-3 py-1.5 bg-slate-900 border-b border-lab-border flex items-center justify-between text-[11px] font-mono text-slate-400">
+            <span>root@inatel-bancada-6ghz:~#</span>
+            <button id="btn-clear-console" type="button" class="hover:text-white cursor-pointer">limpar</button>
+          </div>
+
+          <div id="console-output" class="flex-1 p-3 font-mono text-xs text-slate-300 overflow-y-auto space-y-1.5 max-h-[270px] select-text">
+            <div class="text-lab-sky">Simulador Experimental 6 GHz — INATEL (Santa Rita do Sapucaí, MG).</div>
+            <div class="text-slate-400">Fluxo: 1) Instalar Hardware → 2) Conectar Cabo → 3) Executar Comando no Terminal.</div>
+          </div>
+
+          <form id="console-form" class="border-t border-lab-border px-3 py-2 flex items-center gap-2 font-mono text-xs bg-lab-bg">
+            <span class="text-lab-emerald font-bold">$</span>
+            <input
+              id="console-input"
+              type="text"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="Digite o comando ou clique em Preencher Comando..."
+              class="w-full bg-transparent text-white focus:outline-none placeholder:text-slate-600"
+            />
+            <button type="submit" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-semibold cursor-pointer">
+              Executar
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <!-- ABA 2: PARÂMETROS RF, GPS & ESPECTRO -->
+      <div id="tab-rf" class="tab-pane hidden flex-1 flex-col p-4 gap-3 overflow-y-auto">
+
+        <!-- Analisador de Espectro 6 GHz (5925 - 7125 MHz) -->
+        <div class="bg-lab-bg border border-lab-border rounded-xl p-3">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-bold text-white">Analisador de Espectro 6 GHz (5925–7125 MHz)</span>
+            <span class="text-[10px] font-mono text-lab-sky">Borda UNII-5/6: 6425 MHz</span>
+          </div>
+          <div class="w-full h-40 bg-[#050914] rounded-lg border border-lab-border overflow-hidden">
+            <canvas id="spectrum-canvas" class="w-full h-full block"></canvas>
+          </div>
+        </div>
+
+        <!-- Telemetria de Coexistência OTA -->
+        <div class="grid grid-cols-3 gap-2">
+          <div class="bg-lab-bg border border-lab-border rounded-xl p-2.5">
+            <div class="text-[10px] text-slate-400">Vazão Wi-Fi 7</div>
+            <div id="kpi-wifi-tput" class="text-sm font-mono font-bold text-lab-sky mt-0.5">0 Mbps</div>
+          </div>
+          <div class="bg-lab-bg border border-lab-border rounded-xl p-2.5">
+            <div class="text-[10px] text-slate-400">Vazão 5G NR-U</div>
+            <div id="kpi-nru-tput" class="text-sm font-mono font-bold text-lab-amber mt-0.5">0 Mbps</div>
+          </div>
+          <div class="bg-lab-bg border border-lab-border rounded-xl p-2.5">
+            <div class="text-[10px] text-slate-400">Deferral / Colisão LBT</div>
+            <div id="kpi-lbt-coll" class="text-sm font-mono font-bold text-lab-emerald mt-0.5">0.0 %</div>
+          </div>
+        </div>
+
+        <!-- Controles Interativos em Tempo Real -->
+        <div class="bg-lab-bg border border-lab-border rounded-xl p-3 space-y-3 text-xs">
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] text-lab-emerald font-semibold mb-1">Status GPS Integrado EAP772</label>
+              <select id="ctrl-gps-status" class="w-full bg-lab-card border border-lab-border rounded-lg px-2.5 py-1.5 text-xs text-white">
+                <option value="lock3d">Lock 3D Satélite (-22.2571° S, -45.7034° W)</option>
+                <option value="nofix">Sem Fix GNSS (Fallback LPI 24 dBm!)</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Modo de Potência AFC</label>
+              <select id="ctrl-afc-mode" class="w-full bg-lab-card border border-lab-border rounded-lg px-2.5 py-1.5 text-xs text-white">
+                <option value="sp">Standard Power (SP — até 36 dBm via OpenAFC)</option>
+                <option value="lpi">Low Power Indoor / Fallback (LPI — 24 dBm)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Modo LBT (5G NR-U)</label>
+              <select id="ctrl-lbt-mode" class="w-full bg-lab-card border border-lab-border rounded-lg px-2.5 py-1.5 text-xs text-white">
+                <option value="cat4" selected>Cat 4 (Contention Window Dinâmico)</option>
+                <option value="cat2">Cat 2 (CCA 25 µs Fixo)</option>
+                <option value="off">Desligado (Transmissão Contínua)</option>
+              </select>
+            </div>
+
+            <div class="flex items-end">
+              <button id="btn-toggle-fs" type="button" class="w-full py-1.5 px-3 rounded-lg bg-slate-800 hover:bg-rose-950/70 border border-lab-border text-xs font-semibold text-rose-300 transition cursor-pointer">
+                Simular Incumbente FS em 6425 MHz: OFF
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 pt-1 border-t border-lab-border">
+            <div>
+              <div class="flex justify-between text-[11px] text-slate-400 mb-1">
+                <span>Freq. Central Wi-Fi 7</span>
+                <span id="lbl-wifi-freq" class="font-mono text-lab-sky">6175 MHz</span>
+              </div>
+              <input id="ctrl-wifi-freq" type="range" min="5955" max="7115" step="20" value="6175" class="w-full accent-sky-400" />
+            </div>
+
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Largura de Banda Wi-Fi 7</label>
+              <select id="ctrl-wifi-bw" class="w-full bg-lab-card border border-lab-border rounded-lg px-2 py-1 text-xs font-mono text-white">
+                <option value="20">20 MHz</option>
+                <option value="40">40 MHz</option>
+                <option value="80">80 MHz</option>
+                <option value="160" selected>160 MHz</option>
+                <option value="320">320 MHz</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <div class="flex justify-between text-[11px] text-slate-400 mb-1">
+                <span>Freq. Central 5G NR-U</span>
+                <span id="lbl-nru-freq" class="font-mono text-lab-amber">6175 MHz</span>
+              </div>
+              <input id="ctrl-nru-freq" type="range" min="5955" max="7115" step="20" value="6175" class="w-full accent-amber-400" />
+            </div>
+
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Largura de Banda 5G NR-U</label>
+              <select id="ctrl-nru-bw" class="w-full bg-lab-card border border-lab-border rounded-lg px-2 py-1 text-xs font-mono text-white">
+                <option value="20">20 MHz</option>
+                <option value="40">40 MHz</option>
+                <option value="60">60 MHz</option>
+                <option value="80">80 MHz</option>
+                <option value="100" selected>100 MHz</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 pt-1 border-t border-lab-border">
+            <div>
+              <div class="flex justify-between text-[10px] text-slate-400 mb-1">
+                <span>Limiar LBT/ED</span>
+                <span id="lbl-ed-thresh" class="font-mono text-slate-200">-62 dBm</span>
+              </div>
+              <input id="ctrl-ed-thresh" type="range" min="-82" max="-52" step="2" value="-62" class="w-full accent-emerald-400" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-[10px] text-slate-400 mb-1">
+                <span>UEs Ativos no E64</span>
+                <span id="lbl-ue-count" class="font-mono text-slate-200">16</span>
+              </div>
+              <input id="ctrl-ue-count" type="range" min="1" max="64" step="1" value="16" class="w-full accent-purple-400" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ABA 3: ARQUIVOS CONFIG & JSON -->
+      <div id="tab-files" class="tab-pane hidden flex-1 flex-col p-4 gap-3 overflow-y-auto">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <select id="file-selector" class="bg-lab-bg border border-lab-border rounded-xl px-3 py-1.5 text-xs font-mono text-lab-sky focus:outline-none">
+            <option value="eap772_afc_req.json">eap772_afc_req.json</option>
+            <option value="eap772_system.conf">eap772_system.conf</option>
+            <option value="gnb-nru-6ghz.cfg">gnb-nru-6ghz.cfg</option>
+            <option value="ue-nru-6ghz.cfg">ue-nru-6ghz.cfg</option>
+          </select>
+
+          <button id="btn-apply-file" type="button" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition cursor-pointer">
+            Aplicar na Simulação
+          </button>
+        </div>
+
+        <textarea
+          id="file-editor"
+          spellcheck="false"
+          class="flex-1 w-full min-h-[300px] bg-[#050914] border border-lab-border rounded-xl p-3 font-mono text-xs text-emerald-300 focus:outline-none focus:border-sky-400 leading-relaxed"
+        ></textarea>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-lab-border">
+          <span class="text-[11px] text-slate-400">Backup completo da bancada experimental:</span>
+          <div class="flex gap-2">
+            <button id="btn-export-bench" type="button" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white border border-lab-border cursor-pointer">
+              Exportar Bancada (.json)
+            </button>
+            <label class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white border border-lab-border cursor-pointer">
+              Importar (.json)
+              <input id="input-import-bench" type="file" accept=".json" class="hidden" />
+            </label>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <script>
+    /**
+     * ============================================================================
+     * Simulador 2D Interativo: Coexistência 6 GHz (EAP772-Outdoor + OpenAFC) & 5G NR-U
+     * Máquina de Estados Determinística de Cabeamento (Clique-Clique + Arrastar-Soltar)
+     * ============================================================================
+     */
+
+    const STATE = {
+      mode: 'guided', // 'guided' | 'free'
+      currentStep: 1,
+      selectedPort: null,
+      dragOrigin: null,
+      dragMoved: false,
+      suppressNextClick: false,
+      hardware: {
+        pc: false,
+        switch: false,
+        poe: false,
+        ap: false,
+        callbox: false,
+        e64: false
+      },
+      cables: [], // { id, p1, p2, kind: 'cat6a' | 'poe', label }
+      commands: {
+        step1_net: false,
+        step2_afc: false,
+        step3_gps_afc: false,
+        step4_gnb: false,
+        step5_ue: false
+      },
+      rf: {
+        gpsStatus: 'lock3d',    // 'lock3d' | 'nofix'
+        afcMode: 'sp',          // 'sp' | 'lpi'
+        lbtMode: 'cat4',        // 'cat4' | 'cat2' | 'off'
+        wifiFreq: 6175,
+        wifiBw: 160,
+        nruFreq: 6175,
+        nruBw: 100,
+        edThresh: -62,
+        ueCount: 16,
+        incumbentFS: false
+      }
+    };
+
+    // Coordenadas exatas dos centros das 8 portas no viewBox 980x630
+    const PORT_COORDS = {
+      pc_eth0: { x: 252, y: 305, dev: 'pc' },
+      sw_p1:   { x: 410, y: 232, dev: 'switch' },
+      sw_p2:   { x: 550, y: 232, dev: 'switch' },
+      sw_p3:   { x: 410, y: 298, dev: 'switch' },
+      sw_p4:   { x: 550, y: 298, dev: 'switch' },
+      poe_in:  { x: 410, y: 452, dev: 'poe' },
+      poe_out: { x: 550, y: 452, dev: 'poe' },
+      ap_poe:  { x: 735, y: 282, dev: 'ap' },
+      cb_eth:  { x: 735, y: 428, dev: 'callbox' },
+      e64_eth: { x: 735, y: 573, dev: 'e64' }
+    };
+
+    // Ligações válidas da bancada
+    const VALID_LINKS = [
+      { p1: 'pc_eth0', p2: 'sw_p1',   kind: 'cat6a', label: 'Cat6A #1' },
+      { p1: 'sw_p2',   p2: 'poe_in',  kind: 'cat6a', label: 'Cat6A #2' },
+      { p1: 'poe_out', p2: 'ap_poe',  kind: 'poe',   label: 'PoE+ 48V' },
+      { p1: 'sw_p3',   p2: 'cb_eth',  kind: 'cat6a', label: 'Cat6A #3' },
+      { p1: 'sw_p4',   p2: 'e64_eth', kind: 'cat6a', label: 'Cat6A #4' }
+    ];
+
+    // Definição das 5 Etapas Intercaladas
+    const STEPS = [
+      {
+        id: 1,
+        badge: 'ETAPA 1 DE 5 • INFRAESTRUTURA DE REDE',
+        title: 'Instalar PC Ubuntu 22.04 e Switch 2.5GbE',
+        desc: '1) Instale o PC Ubuntu e o Switch 2.5GbE. 2) Conecte o Cabo Cat6A #1 entre PC [ETH0] e Switch [P1]. 3) Configure o IP estático 192.168.10.1/24 e verifique o Docker.',
+        hardwareBtns: [
+          { key: 'pc', label: '+ PC Ubuntu 22.04' },
+          { key: 'switch', label: '+ Switch 2.5GbE' }
+        ],
+        autoLink: { p1: 'pc_eth0', p2: 'sw_p1' },
+        commands: [
+          'sudo ip addr add 192.168.10.1/24 dev eth0 && ip link set eth0 up',
+          'docker --version && docker ps'
+        ],
+        checks: () => [
+          { label: 'PC Host Ubuntu 22.04 instalado', ok: STATE.hardware.pc },
+          { label: 'Switch 2.5GbE instalado', ok: STATE.hardware.switch },
+          { label: 'Cabo Cat6A #1 conectado: PC [ETH0] ↔ Switch [P1]', ok: isConnected('pc_eth0', 'sw_p1') },
+          { label: 'IP 192.168.10.1/24 configurado no terminal', ok: STATE.commands.step1_net }
+        ]
+      },
+      {
+        id: 2,
+        badge: 'ETAPA 2 DE 5 • ALIMENTAÇÃO PoE+ & OPENAFC',
+        title: 'Instalar Injetor PoE+ 30W e Subir OpenAFC',
+        desc: '1) Instale o Injetor PoE+ 802.3at. 2) Conecte o Cabo Cat6A #2 entre Switch [P2] e Injetor [LAN IN]. 3) Inicie os containers OpenAFC e Banco RBC sintético.',
+        hardwareBtns: [
+          { key: 'poe', label: '+ Injetor PoE+ 30W' }
+        ],
+        autoLink: { p1: 'sw_p2', p2: 'poe_in' },
+        commands: [
+          'docker compose up -d afc-server rbc-db'
+        ],
+        checks: () => [
+          { label: 'Injetor PoE+ 802.3at 30W instalado', ok: STATE.hardware.poe },
+          { label: 'Cabo Cat6A #2 conectado: Switch [P2] ↔ Injetor [LAN IN]', ok: isConnected('sw_p2', 'poe_in') },
+          { label: 'Containers afc-server e rbc-db ativos', ok: STATE.commands.step2_afc }
+        ]
+      },
+      {
+        id: 3,
+        badge: 'ETAPA 3 DE 5 • EAP772-OUTDOOR & GPS INTEGRADO',
+        title: 'Conectar TP-Link EAP772-Outdoor & Validar GPS/AFC',
+        desc: '1) Instale o EAP772-Outdoor (IP68). 2) Conecte o Cabo PoE+ 48V entre Injetor [PoE+ OUT] e EAP772 [2.5G PoE+ IN]. 3) Valide o GNSS L1 integrado e consulte o OpenAFC.',
+        hardwareBtns: [
+          { key: 'ap', label: '+ TP-Link EAP772-Outdoor' }
+        ],
+        autoLink: { p1: 'poe_out', p2: 'ap_poe' },
+        commands: [
+          'gnss-cli status',
+          'curl -X POST http://192.168.10.1:8000/api/v1/availableSpectrumInquiry -d @eap772_afc_req.json'
+        ],
+        checks: () => [
+          { label: 'TP-Link Omada EAP772-Outdoor instalado', ok: STATE.hardware.ap },
+          { label: 'Cabo PoE+ 48V conectado: Injetor [PoE+ OUT] ↔ EAP772 [2.5G PoE+ IN]', ok: isConnected('poe_out', 'ap_poe') },
+          { label: 'GNSS L1 integrado validado e Standard Power AFC autorizado', ok: STATE.commands.step3_gps_afc }
+        ]
+      },
+      {
+        id: 4,
+        badge: 'ETAPA 4 DE 5 • EMULADOR 5G CALLBOX ADVANCED',
+        title: 'Conectar Amarisoft Callbox Advanced (5G NR-U)',
+        desc: '1) Instale a Callbox Advanced. 2) Conecte o Cabo Cat6A #3 entre Switch [P3] e Callbox [ETH CTRL]. 3) Inicie a gNB 5G NR-U na banda n96 com LBT.',
+        hardwareBtns: [
+          { key: 'callbox', label: '+ Callbox Advanced' }
+        ],
+        autoLink: { p1: 'sw_p3', p2: 'cb_eth' },
+        commands: [
+          './lteenb config/gnb-nru-6ghz.cfg'
+        ],
+        checks: () => [
+          { label: 'Amarisoft Callbox Advanced instalada', ok: STATE.hardware.callbox },
+          { label: 'Cabo Cat6A #3 conectado: Switch [P3] ↔ Callbox [ETH CTRL]', ok: isConnected('sw_p3', 'cb_eth') },
+          { label: 'gNB 5G NR-U (LBT) iniciada', ok: STATE.commands.step4_gnb }
+        ]
+      },
+      {
+        id: 5,
+        badge: 'ETAPA 5 DE 5 • AMARISOFT E64 & ENLACE OTA VIA AR',
+        title: 'Conectar Amarisoft E64 & Ativar Coexistência OTA',
+        desc: '1) Instale o Amarisoft E64 Sandbox. 2) Conecte o Cabo Cat6A #4 entre Switch [P4] e E64 [ETH CTRL]. 3) Inicie a emulação Multi-UE via ar (sem combinador RF).',
+        hardwareBtns: [
+          { key: 'e64', label: '+ Amarisoft E64 Sandbox' }
+        ],
+        autoLink: { p1: 'sw_p4', p2: 'e64_eth' },
+        commands: [
+          './lteue config/ue-nru-6ghz.cfg'
+        ],
+        checks: () => [
+          { label: 'Amarisoft E64 Sandbox instalado', ok: STATE.hardware.e64 },
+          { label: 'Cabo Cat6A #4 conectado: Switch [P4] ↔ E64 [ETH CTRL]', ok: isConnected('sw_p4', 'e64_eth') },
+          { label: 'Multi-UE 5G NR-U ativo via ar (OTA)', ok: STATE.commands.step5_ue }
+        ]
+      }
+    ];
+
+    function isConnected(a, b) {
+      return STATE.cables.some(c => (c.p1 === a && c.p2 === b) || (c.p1 === b && c.p2 === a));
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast-alert');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    function appendConsole(text, colorCls = 'text-slate-300') {
+      const out = document.getElementById('console-output');
+      const div = document.createElement('div');
+      div.className = `break-all leading-relaxed ${colorCls}`;
+      div.textContent = text;
+      out.appendChild(div);
+      out.scrollTop = out.scrollHeight;
+    }
+
+    // Converte coordenadas de tela (clientX, clientY) para o sistema SVG viewBox (980x630)
+    function clientToSvgPoint(clientX, clientY) {
+      const svg = document.getElementById('bench-svg');
+      const pt = svg.createSVGPoint();
+      pt.x = clientX;
+      pt.y = clientY;
+      const ctm = svg.getScreenCTM();
+      if (!ctm) return { x: 0, y: 0 };
+      const transformed = pt.matrixTransform(ctm.inverse());
+      return { x: transformed.x, y: transformed.y };
+    }
+
+    // Encontra a porta válida de destino para destacar quando uma porta origem está ativa
+    function getValidTargetsFor(portId) {
+      if (!portId) return [];
+      const targets = [];
+      VALID_LINKS.forEach(l => {
+        if (l.p1 === portId && !isConnected(l.p1, l.p2)) targets.push(l.p2);
+        if (l.p2 === portId && !isConnected(l.p1, l.p2)) targets.push(l.p1);
+      });
+      return targets;
+    }
+
+    // Tenta efetivar a ligação entre duas portas
+    function attemptConnectPorts(pA, pB) {
+      if (!pA || !pB || pA === pB) return false;
+      const prompt = document.getElementById('wiring-prompt');
+
+      const infoA = PORT_COORDS[pA];
+      const infoB = PORT_COORDS[pB];
+      if (!infoA || !infoB) return false;
+
+      if (!STATE.hardware[infoA.dev] || !STATE.hardware[infoB.dev]) {
+        showToast('Instale os dois equipamentos antes de conectar o cabo.');
+        return false;
+      }
+
+      if (isConnected(pA, pB)) {
+        prompt.textContent = 'Essas duas portas já estão conectadas.';
+        return false;
+      }
+
+      const valid = VALID_LINKS.find(
+        l => (l.p1 === pA && l.p2 === pB) || (l.p1 === pB && l.p2 === pA)
+      );
+
+      if (!valid) {
+        prompt.innerHTML = `<span class="text-rose-400 font-semibold">Ligação inválida (${pA} ↔ ${pB}).</span> Verifique o Mapa de Cabos à esquerda.`;
+        showToast('Porta incompatível! Confira o Mapa de Cabos da Bancada.');
+        return false;
+      }
+
+      STATE.cables.push({
+        id: 'cab_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+        p1: pA,
+        p2: pB,
+        kind: valid.kind,
+        label: valid.label
+      });
+
+      prompt.innerHTML = `<span class="text-lab-emerald font-semibold">Cabo conectado:</span> ${valid.label} (${pA} ↔ ${pB})`;
+      updateAll();
+      return true;
+    }
+
+    function clearActiveWiring() {
+      STATE.selectedPort = null;
+      STATE.dragOrigin = null;
+      STATE.dragMoved = false;
+      document.getElementById('btn-cancel-wire').classList.add('hidden');
+      document.getElementById('svg-preview-layer').innerHTML = '';
+      renderBenchSvg();
+    }
+
+    function drawPreviewLine(fromPortId, svgX, svgY) {
+      const layer = document.getElementById('svg-preview-layer');
+      layer.innerHTML = '';
+      const c1 = PORT_COORDS[fromPortId];
+      if (!c1) return;
+
+      const isPoe = fromPortId === 'poe_out' || fromPortId === 'ap_poe';
+      const color = isPoe ? '#10b981' : '#f59e0b';
+
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      line.setAttribute('x1', c1.x);
+      line.setAttribute('y1', c1.y);
+      line.setAttribute('x2', svgX);
+      line.setAttribute('y2', svgY);
+      line.setAttribute('stroke', color);
+      line.setAttribute('stroke-width', '3');
+      line.setAttribute('stroke-dasharray', '6 5');
+      line.setAttribute('stroke-linecap', 'round');
+      layer.appendChild(line);
+
+      const tip = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      tip.setAttribute('cx', svgX);
+      tip.setAttribute('cy', svgY);
+      tip.setAttribute('r', '5');
+      tip.setAttribute('fill', color);
+      layer.appendChild(tip);
+    }
+
+    // 1. RENDERIZAÇÃO DO SVG DA BANCADA, PORTAS E CABOS CURVOS
+    function renderBenchSvg() {
+      const devKeys = ['pc', 'switch', 'poe', 'ap', 'callbox', 'e64'];
+      devKeys.forEach(k => {
+        const grp = document.getElementById(`svg-dev-${k}`);
+        const led = document.getElementById(`led-${k}`);
+        const active = STATE.hardware[k];
+        if (grp) grp.setAttribute('opacity', active ? '1' : '0.3');
+        if (led) led.setAttribute('fill', active ? '#10b981' : '#475569');
+      });
+
+      const gpsLabel = document.getElementById('svg-gps-coords');
+      const satGroup = document.getElementById('svg-sat-group');
+      const afcLabel = document.getElementById('svg-afc-grant-label');
+
+      const gpsOk = STATE.rf.gpsStatus === 'lock3d';
+      const hitsFS = STATE.rf.incumbentFS && Math.abs(STATE.rf.wifiFreq - 6425) < (STATE.rf.wifiBw / 2 + 20);
+      const apPowered = STATE.hardware.ap && isConnected('poe_out', 'ap_poe');
+
+      if (gpsOk) {
+        gpsLabel.textContent = '3D FIX: -22.2571° S, -45.7034° W';
+        gpsLabel.setAttribute('fill', '#10b981');
+        satGroup.setAttribute('opacity', STATE.hardware.ap ? '1' : '0.2');
+      } else {
+        gpsLabel.textContent = 'NO FIX: Sem sinal satélite GNSS L1';
+        gpsLabel.setAttribute('fill', '#f43f5e');
+        satGroup.setAttribute('opacity', '0.15');
+      }
+
+      if (!apPowered) {
+        afcLabel.textContent = 'Alimentação PoE+ 48V: DESLIGADA';
+        afcLabel.setAttribute('fill', '#94a3b8');
+      } else if (!gpsOk) {
+        afcLabel.textContent = 'AFC BLOQUEADO (Sem GPS) → LPI 24 dBm';
+        afcLabel.setAttribute('fill', '#f43f5e');
+      } else if (hitsFS) {
+        afcLabel.textContent = 'AFC RESTRITO (Incumbente FS 6425) → 18 dBm';
+        afcLabel.setAttribute('fill', '#f43f5e');
+      } else if (STATE.rf.afcMode === 'sp' && (STATE.commands.step3_gps_afc || STATE.commands.step2_afc)) {
+        afcLabel.textContent = `AFC SP AUTORIZADO: ${STATE.rf.wifiFreq} MHz • 36 dBm EIRP`;
+        afcLabel.setAttribute('fill', '#10b981');
+      } else {
+        afcLabel.textContent = 'Modo LPI: 24 dBm EIRP (Aguardando Query AFC)';
+        afcLabel.setAttribute('fill', '#f59e0b');
+      }
+
+      const pcAfc = document.getElementById('svg-pc-afc-status');
+      const pcRbc = document.getElementById('svg-pc-rbc-status');
+      pcAfc.textContent = STATE.commands.step2_afc ? '• afc-server: ATIVO (:8000)' : '• afc-server: PARADO';
+      pcAfc.setAttribute('fill', STATE.commands.step2_afc ? '#10b981' : '#f59e0b');
+      pcRbc.textContent = STATE.commands.step2_afc ? '• rbc-db (FS ANATEL): CARREGADO' : '• rbc-db (FS ANATEL): PARADO';
+      pcRbc.setAttribute('fill', STATE.commands.step2_afc ? '#10b981' : '#f59e0b');
+
+      const cbStatus = document.getElementById('svg-cb-status');
+      cbStatus.textContent = STATE.commands.step4_gnb
+        ? `gNB n96 ATIVA: ${STATE.rf.nruFreq} MHz (${STATE.rf.nruBw} MHz)`
+        : 'gNB Banda n96: STANDBY';
+      cbStatus.setAttribute('fill', STATE.commands.step4_gnb ? '#10b981' : '#f59e0b');
+
+      document.getElementById('svg-e64-ue-tag').textContent = `${STATE.rf.ueCount} UEs`;
+      const e64Status = document.getElementById('svg-e64-status');
+      e64Status.textContent = STATE.commands.step5_ue
+        ? `${STATE.rf.ueCount} UEs ATIVOS OTA (Via ar)`
+        : 'Simulador Multi-UE NR-U: STANDBY';
+      e64Status.setAttribute('fill', STATE.commands.step5_ue ? '#10b981' : '#a855f7');
+
+      // Atualiza estado visual das portas (origem selecionada vs destinos válidos)
+      const activeOrigin = STATE.selectedPort || STATE.dragOrigin;
+      const validTargets = getValidTargetsFor(activeOrigin);
+
+      document.querySelectorAll('.port-node').forEach(el => {
+        const pid = el.getAttribute('data-port');
+        const box = el.querySelector('.port-box');
+        const ring = el.querySelector('.port-ring');
+        const isPoe = pid === 'poe_out' || pid === 'ap_poe';
+
+        if (activeOrigin === pid) {
+          box.setAttribute('stroke', '#f59e0b');
+          box.setAttribute('stroke-width', '3.5');
+          ring.classList.remove('hidden');
+        } else if (validTargets.includes(pid)) {
+          box.setAttribute('stroke', '#f59e0b');
+          box.setAttribute('stroke-width', '3');
+          ring.classList.remove('hidden');
+        } else {
+          box.setAttribute('stroke', isPoe ? '#10b981' : '#38bdf8');
+          box.setAttribute('stroke-width', '2');
+          ring.classList.add('hidden');
+        }
+      });
+
+      // Renderiza Cabos Curvos Conectados
+      const cablesLayer = document.getElementById('svg-cables-layer');
+      cablesLayer.innerHTML = '';
+
+      STATE.cables.forEach(cab => {
+        const c1 = PORT_COORDS[cab.p1];
+        const c2 = PORT_COORDS[cab.p2];
+        if (!c1 || !c2) return;
+
+        const dx = Math.abs(c2.x - c1.x);
+        const bend = Math.max(46, dx * 0.44);
+        const cx1 = c1.x + (c2.x >= c1.x ? bend : -bend);
+        const cy1 = c1.y + 22;
+        const cx2 = c2.x + (c1.x >= c2.x ? bend : -bend);
+        const cy2 = c2.y + 22;
+
+        const pathD = `M ${c1.x} ${c1.y} C ${cx1} ${cy1}, ${cx2} ${cy2}, ${c2.x} ${c2.y}`;
+        const strokeColor = cab.kind === 'poe' ? '#10b981' : '#38bdf8';
+
+        const glow = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        glow.setAttribute('d', pathD);
+        glow.setAttribute('fill', 'none');
+        glow.setAttribute('stroke', strokeColor);
+        glow.setAttribute('stroke-opacity', '0.26');
+        glow.setAttribute('stroke-width', '8');
+        glow.setAttribute('stroke-linecap', 'round');
+        cablesLayer.appendChild(glow);
+
+        const base = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        base.setAttribute('d', pathD);
+        base.setAttribute('fill', 'none');
+        base.setAttribute('stroke', strokeColor);
+        base.setAttribute('stroke-width', '3.5');
+        base.setAttribute('stroke-linecap', 'round');
+        cablesLayer.appendChild(base);
+
+        const flow = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        flow.setAttribute('d', pathD);
+        flow.setAttribute('fill', 'none');
+        flow.setAttribute('stroke', '#ffffff');
+        flow.setAttribute('stroke-opacity', '0.78');
+        flow.setAttribute('stroke-width', '1.8');
+        flow.setAttribute('stroke-linecap', 'round');
+        flow.setAttribute('class', 'cable-animated-flow');
+        cablesLayer.appendChild(flow);
+
+        [c1, c2].forEach(pt => {
+          const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+          dot.setAttribute('cx', pt.x);
+          dot.setAttribute('cy', pt.y);
+          dot.setAttribute('r', '5.5');
+          dot.setAttribute('fill', '#0b1120');
+          dot.setAttribute('stroke', strokeColor);
+          dot.setAttribute('stroke-width', '2.5');
+          cablesLayer.appendChild(dot);
+        });
+
+        const mx = (c1.x + c2.x) / 2;
+        const my = (c1.y + c2.y) / 2 + 12;
+        const w = cab.label.length * 6.5 + 12;
+
+        const tagBg = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+        tagBg.setAttribute('x', mx - w / 2);
+        tagBg.setAttribute('y', my - 9);
+        tagBg.setAttribute('width', w);
+        tagBg.setAttribute('height', '17');
+        tagBg.setAttribute('rx', '5');
+        tagBg.setAttribute('fill', '#0b1120');
+        tagBg.setAttribute('stroke', strokeColor);
+        tagBg.setAttribute('stroke-width', '1');
+        cablesLayer.appendChild(tagBg);
+
+        const tagTxt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        tagTxt.setAttribute('x', mx);
+        tagTxt.setAttribute('y', my + 3);
+        tagTxt.setAttribute('text-anchor', 'middle');
+        tagTxt.setAttribute('fill', strokeColor);
+        tagTxt.setAttribute('font-size', '9');
+        tagTxt.setAttribute('font-family', 'JetBrains Mono, monospace');
+        tagTxt.textContent = cab.label;
+        cablesLayer.appendChild(tagTxt);
+      });
+
+      // Ondas de propagação OTA Via Ar
+      const otaLayer = document.getElementById('svg-ota-waves-layer');
+      otaLayer.innerHTML = '';
+
+      const emitters = [
+        { cx: 885, cy: 282, active: apPowered, color: '#38bdf8' },
+        { cx: 885, cy: 428, active: STATE.hardware.callbox && STATE.commands.step4_gnb, color: '#f59e0b' },
+        { cx: 885, cy: 573, active: STATE.hardware.e64 && STATE.commands.step5_ue, color: '#a855f7' }
+      ];
+
+      emitters.forEach(em => {
+        if (!em.active) return;
+        ['ota-ring-1', 'ota-ring-2'].forEach(cls => {
+          const ring = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+          ring.setAttribute('cx', em.cx);
+          ring.setAttribute('cy', em.cy);
+          ring.setAttribute('r', '14');
+          ring.setAttribute('fill', 'none');
+          ring.setAttribute('stroke', em.color);
+          ring.setAttribute('stroke-width', '1.6');
+          ring.setAttribute('class', cls);
+          otaLayer.appendChild(ring);
+        });
+      });
+
+      if (apPowered && STATE.hardware.callbox && STATE.commands.step4_gnb) {
+        const airLink = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        airLink.setAttribute('x1', '885');
+        airLink.setAttribute('y1', '302');
+        airLink.setAttribute('x2', '885');
+        airLink.setAttribute('y2', STATE.commands.step5_ue ? '554' : '408');
+        airLink.setAttribute('stroke', '#f59e0b');
+        airLink.setAttribute('stroke-width', '1.5');
+        airLink.setAttribute('stroke-dasharray', '4 5');
+        airLink.setAttribute('stroke-opacity', '0.65');
+        otaLayer.appendChild(airLink);
+      }
+    }
+
+    // 2. CONFIGURAÇÃO DA MÁQUINA DE ESTADOS DE PONTEIRO & CLIQUE
+    function setupDeterministicPortWiring() {
+      const svg = document.getElementById('bench-svg');
+      let startClientX = 0;
+      let startClientY = 0;
+
+      document.querySelectorAll('.port-node').forEach(portEl => {
+        const portId = portEl.getAttribute('data-port');
+
+        // PointerDown inicia rastreamento de possível arrasto
+        portEl.addEventListener('pointerdown', (e) => {
+          if (e.button !== 0 && e.pointerType === 'mouse') return;
+          e.stopPropagation();
+
+          const info = PORT_COORDS[portId];
+          if (!info || !STATE.hardware[info.dev]) {
+            showToast('Instale este equipamento na bancada antes de conectar os cabos.');
+            return;
+          }
+
+          STATE.dragOrigin = portId;
+          STATE.dragMoved = false;
+          startClientX = e.clientX;
+          startClientY = e.clientY;
+          renderBenchSvg();
+        });
+
+        // Click-to-Connect limpo (ignora se acabou de concluir um Drag-to-Connect)
+        portEl.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (STATE.suppressNextClick) {
+            STATE.suppressNextClick = false;
+            return;
+          }
+
+          const info = PORT_COORDS[portId];
+          if (!info || !STATE.hardware[info.dev]) {
+            showToast('Instale este equipamento na bancada antes de conectar os cabos.');
+            return;
+          }
+
+          const prompt = document.getElementById('wiring-prompt');
+          const cancelBtn = document.getElementById('btn-cancel-wire');
+
+          if (!STATE.selectedPort) {
+            STATE.selectedPort = portId;
+            prompt.innerHTML = `Origem <strong class="text-lab-amber font-mono">${portId}</strong> selecionada. Clique na porta destacada de destino...`;
+            cancelBtn.classList.remove('hidden');
+            renderBenchSvg();
+            return;
+          }
+
+          if (STATE.selectedPort === portId) {
+            clearActiveWiring();
+            prompt.textContent = 'Seleção de porta cancelada.';
+            return;
+          }
+
+          const origin = STATE.selectedPort;
+          clearActiveWiring();
+          attemptConnectPorts(origin, portId);
+        });
+      });
+
+      // Movimento do ponteiro atualiza linha prévia (tanto no arrasto quanto no clique-clique)
+      svg.addEventListener('pointermove', (e) => {
+        const activePort = STATE.dragOrigin || STATE.selectedPort;
+        if (!activePort) return;
+
+        if (STATE.dragOrigin) {
+          const dist = Math.hypot(e.clientX - startClientX, e.clientY - startClientY);
+          if (dist > 6) {
+            STATE.dragMoved = true;
+          }
+        }
+
+        const svgPt = clientToSvgPoint(e.clientX, e.clientY);
+        drawPreviewLine(activePort, svgPt.x, svgPt.y);
+      });
+
+      // PointerUp global finaliza o Drag-to-Connect se houve arrasto > 6px
+      window.addEventListener('pointerup', (e) => {
+        if (!STATE.dragOrigin) return;
+
+        const origin = STATE.dragOrigin;
+        const wasDragged = STATE.dragMoved;
+        STATE.dragOrigin = null;
+        STATE.dragMoved = false;
+
+        if (wasDragged) {
+          STATE.suppressNextClick = true;
+          setTimeout(() => { STATE.suppressNextClick = false; }, 0);
+
+          const hitEl = document.elementFromPoint(e.clientX, e.clientY);
+          const targetPortEl = hitEl ? hitEl.closest('.port-node') : null;
+          const targetPortId = targetPortEl ? targetPortEl.getAttribute('data-port') : null;
+
+          clearActiveWiring();
+          if (targetPortId && targetPortId !== origin) {
+            attemptConnectPorts(origin, targetPortId);
+          } else {
+            document.getElementById('wiring-prompt').textContent = 'Arraste até uma porta válida para conectar o cabo.';
+          }
+        } else {
+          // Se não arrastou, limpa apenas dragOrigin para que o evento 'click' assuma normalmente
+          renderBenchSvg();
+        }
+      });
+
+      // Tecla Escape cancela qualquer conexão em andamento
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && (STATE.selectedPort || STATE.dragOrigin)) {
+          clearActiveWiring();
+          document.getElementById('wiring-prompt').textContent = 'Conexão cancelada.';
+        }
+      });
+    }
+
+    // 3. RENDERIZAÇÃO DO GUIA INTERCALADO
+    function renderGuidePanel() {
+      const completedSteps = STEPS.filter(s => s.checks().every(c => c.ok)).length;
+      document.getElementById('progress-badge').textContent = `Progresso: ${completedSteps} / ${STEPS.length} Etapas`;
+
+      const step = STEPS.find(s => s.id === STATE.currentStep) || STEPS[0];
+      document.getElementById('ui-step-badge').textContent = step.badge;
+      document.getElementById('ui-step-title').textContent = step.title;
+      document.getElementById('ui-step-desc').textContent = step.desc;
+
+      const pills = document.getElementById('ui-step-pills');
+      pills.innerHTML = '';
+      STEPS.forEach(s => {
+        const done = s.checks().every(c => c.ok);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `w-6 h-6 rounded-lg text-[11px] font-mono font-bold transition cursor-pointer ${
+          s.id === STATE.currentStep
+            ? 'bg-sky-500 text-slate-950'
+            : done
+            ? 'bg-emerald-500/20 text-lab-emerald border border-emerald-500/40'
+            : 'bg-slate-800 text-slate-400 hover:bg-slate-700'
+        }`;
+        btn.textContent = s.id;
+        btn.addEventListener('click', () => {
+          STATE.currentStep = s.id;
+          updateAll();
+        });
+        pills.appendChild(btn);
+      });
+
+      // Bandeja de equipamentos
+      const tray = document.getElementById('step-hardware-tray');
+      tray.innerHTML = '';
+      const btnsToShow = STATE.mode === 'free'
+        ? STEPS.flatMap(s => s.hardwareBtns)
+        : step.hardwareBtns;
+
+      btnsToShow.forEach(hb => {
+        const installed = STATE.hardware[hb.key];
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+          installed
+            ? 'bg-emerald-950/60 border-emerald-500/40 text-lab-emerald'
+            : 'bg-sky-600 hover:bg-sky-500 border-sky-400/50 text-white shadow'
+        }`;
+        b.textContent = installed ? `✓ ${hb.label.replace('+ ', '')}` : hb.label;
+        b.addEventListener('click', () => {
+          STATE.hardware[hb.key] = true;
+          updateAll();
+        });
+        tray.appendChild(b);
+      });
+
+      // Checklist + Atalho opcional para conectar cabo da etapa
+      const checks = step.checks();
+      const chkContainer = document.getElementById('ui-step-checklist');
+      chkContainer.innerHTML = checks.map(c => `
+        <div class="flex items-center gap-2 ${c.ok ? 'text-lab-emerald' : 'text-slate-400'}">
+          <span class="font-mono font-bold">${c.ok ? '✓' : '○'}</span>
+          <span>${c.label}</span>
+        </div>
+      `).join('');
+
+      const auto = step.autoLink;
+      const hwReady = STATE.hardware[PORT_COORDS[auto.p1].dev] && STATE.hardware[PORT_COORDS[auto.p2].dev];
+      if (hwReady && !isConnected(auto.p1, auto.p2)) {
+        const autoBtn = document.createElement('button');
+        autoBtn.type = 'button';
+        autoBtn.className = 'mt-2 w-full py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/40 text-lab-sky font-semibold text-xs transition cursor-pointer';
+        autoBtn.textContent = `⚡ Conectar Cabo Automaticamente (${auto.p1} ↔ ${auto.p2})`;
+        autoBtn.addEventListener('click', () => {
+          attemptConnectPorts(auto.p1, auto.p2);
+        });
+        chkContainer.appendChild(autoBtn);
+      }
+
+      if (checks.every(c => c.ok) && STATE.currentStep < STEPS.length) {
+        const nextBtn = document.createElement('button');
+        nextBtn.type = 'button';
+        nextBtn.className = 'mt-2 w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs transition cursor-pointer';
+        nextBtn.textContent = `Etapa ${step.id} concluída! Avançar para Etapa ${step.id + 1} →`;
+        nextBtn.addEventListener('click', () => {
+          STATE.currentStep += 1;
+          updateAll();
+        });
+        chkContainer.appendChild(nextBtn);
+      }
+
+      // Botões de comando rápido
+      const cmdBox = document.getElementById('ui-quick-commands');
+      cmdBox.innerHTML = '';
+      step.commands.forEach(cmd => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'text-left px-2.5 py-1.5 rounded-lg bg-lab-card hover:bg-slate-800 border border-lab-border font-mono text-[11px] text-slate-200 transition cursor-pointer truncate';
+        b.textContent = `$ ${cmd}`;
+        b.addEventListener('click', () => runConsoleCommand(cmd));
+        cmdBox.appendChild(b);
+      });
+    }
+
+    // 4. INTERPRETADOR DO TERMINAL INTERATIVO
+    function runConsoleCommand(raw) {
+      const cmd = raw.trim();
+      if (!cmd) return;
+      appendConsole(`root@inatel-bancada-6ghz:~# ${cmd}`, 'text-white font-semibold');
+
+      if (cmd.includes('ip addr') || cmd.includes('docker --version')) {
+        if (!isConnected('pc_eth0', 'sw_p1')) {
+          appendConsole('ERRO: Link down na interface eth0. Conecte o Cabo Cat6A #1 (PC [ETH0] ↔ Switch [P1]).', 'text-rose-400');
+          return;
+        }
+        STATE.commands.step1_net = true;
+        appendConsole('eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> inet 192.168.10.1/24 • Docker Engine v27.3.1 ativo.', 'text-lab-emerald');
+      } else if (cmd.includes('docker compose')) {
+        if (!isConnected('sw_p2', 'poe_in')) {
+          appendConsole('AVISO: Conecte o Cabo Cat6A #2 (Switch [P2] ↔ Injetor [LAN IN]) antes de iniciar a stack.', 'text-lab-amber');
+          return;
+        }
+        STATE.commands.step2_afc = true;
+        appendConsole('[+] Running 2/2\n ✔ Container openafc-afc-server-1  Started (0.0.0.0:8000->8000/tcp)\n ✔ Container openafc-rbc-db-1      Started (Base FS Sintética ANATEL 6 GHz carregada)', 'text-lab-sky');
+      } else if (cmd.includes('gnss-cli')) {
+        if (!isConnected('poe_out', 'ap_poe')) {
+          appendConsole('ERRO: Sem resposta do EAP772-Outdoor. Conecte o Cabo PoE+ 48V [PoE+ OUT ↔ 2.5G PoE+ IN].', 'text-rose-400');
+          return;
+        }
+        if (STATE.rf.gpsStatus === 'lock3d') {
+          appendConsole('[EAP772-GNSS] Chipset L1 1575.42 MHz | Antena Interna 3 dBi | Status: 3D FIX (11 sats) | Lat: -22.2571° S | Lon: -45.7034° W', 'text-lab-emerald');
+        } else {
+          appendConsole('[EAP772-GNSS] Status: NO FIX (0 sats). Standard Power bloqueado até aquisição GNSS.', 'text-rose-400');
+        }
+      } else if (cmd.includes('availableSpectrumInquiry') || cmd.includes('curl')) {
+        if (!isConnected('poe_out', 'ap_poe') || !STATE.commands.step2_afc) {
+          appendConsole('ERRO: Verifique se o OpenAFC está rodando e o EAP772 está alimentado via PoE+ 48V.', 'text-rose-400');
+          return;
+        }
+        if (STATE.rf.gpsStatus !== 'lock3d') {
+          appendConsole('{"version":"1.4","availableSpectrumInquiryResponses":[{"response":{"responseCode":106,"shortDescription":"GPS_FIX_REQUIRED_FOR_STANDARD_POWER"}}]}', 'text-rose-400');
+          return;
+        }
+        STATE.commands.step3_gps_afc = true;
+        appendConsole(`{"version":"1.4","availableSpectrumInquiryResponses":[{"response":{"responseCode":0,"shortDescription":"SUCCESS"},"availableChannelInfo":[{"channelCfi":45,"maxEirp":36.0}]}]}`, 'text-lab-emerald');
+        appendConsole(`[EAP772-Outdoor] Standard Power habilitado: ${STATE.rf.wifiFreq} MHz (${STATE.rf.wifiBw} MHz) @ 36 dBm EIRP usando GNSS integrado.`, 'text-lab-sky');
+      } else if (cmd.includes('lteenb')) {
+        if (!isConnected('sw_p3', 'cb_eth')) {
+          appendConsole('ERRO: Callbox Advanced inacessível. Conecte o Cabo Cat6A #3 (Switch [P3] ↔ Callbox [ETH CTRL]).', 'text-rose-400');
+          return;
+        }
+        STATE.commands.step4_gnb = true;
+        appendConsole(`[Callbox Advanced] gNB 5G NR-U iniciada | Banda n96 | Fc=${STATE.rf.nruFreq} MHz | BW=${STATE.rf.nruBw} MHz | LBT=${STATE.rf.lbtMode.toUpperCase()} | OTA Via Ar.`, 'text-lab-amber');
+      } else if (cmd.includes('lteue')) {
+        if (!isConnected('sw_p4', 'e64_eth')) {
+          appendConsole('ERRO: Amarisoft E64 inacessível. Conecte o Cabo Cat6A #4 (Switch [P4] ↔ E64 [ETH CTRL]).', 'text-rose-400');
+          return;
+        }
+        STATE.commands.step5_ue = true;
+        appendConsole(`[Amarisoft E64] ${STATE.rf.ueCount} UEs anexados à gNB 5G NR-U via ar (OTA, sem combinador RF). Coexistência 6 GHz ativa!`, 'text-lab-purple');
+      } else {
+        appendConsole(`Comando executado: ${cmd}`, 'text-slate-400');
+      }
+
+      updateAll();
+    }
+
+    // 5. MÉTRICAS RF & ANALISADOR DE ESPECTRO 6 GHz
+    function updateRfKpisAndEditor() {
+      const { gpsStatus, afcMode, lbtMode, wifiFreq, wifiBw, nruFreq, nruBw, edThresh, ueCount, incumbentFS } = STATE.rf;
+
+      document.getElementById('lbl-wifi-freq').textContent = `${wifiFreq} MHz`;
+      document.getElementById('lbl-nru-freq').textContent = `${nruFreq} MHz`;
+      document.getElementById('lbl-ed-thresh').textContent = `${edThresh} dBm`;
+      document.getElementById('lbl-ue-count').textContent = `${ueCount}`;
+
+      const fsBtn = document.getElementById('btn-toggle-fs');
+      fsBtn.textContent = `Simular Incumbente FS em 6425 MHz: ${incumbentFS ? 'ON (ATIVO)' : 'OFF'}`;
+      fsBtn.className = incumbentFS
+        ? 'w-full py-1.5 px-3 rounded-lg bg-rose-600 text-white border border-rose-400 text-xs font-bold transition cursor-pointer'
+        : 'w-full py-1.5 px-3 rounded-lg bg-slate-800 hover:bg-rose-950/70 border border-lab-border text-xs font-semibold text-rose-300 transition cursor-pointer';
+
+      const apActive = STATE.hardware.ap && isConnected('poe_out', 'ap_poe');
+      const nruActive = STATE.hardware.callbox && STATE.commands.step4_gnb;
+
+      const gpsOk = gpsStatus === 'lock3d';
+      const hitsFS = incumbentFS && Math.abs(wifiFreq - 6425) < (wifiBw / 2 + 20);
+      const effectiveEirp = (!gpsOk || afcMode === 'lpi') ? 24 : hitsFS ? 18 : 36;
+
+      const overlap = Math.max(
+        0,
+        Math.min(wifiFreq + wifiBw / 2, nruFreq + nruBw / 2) - Math.max(wifiFreq - wifiBw / 2, nruFreq - nruBw / 2)
+      );
+
+      let shareWifi = 1.0;
+      let shareNru = 1.0;
+      if (apActive && nruActive && overlap > 0) {
+        if (lbtMode === 'off') {
+          shareWifi = 0.22;
+          shareNru = 0.85;
+        } else if (lbtMode === 'cat2') {
+          shareWifi = 0.44;
+          shareNru = 0.62;
+        } else {
+          shareWifi = 0.54;
+          shareNru = 0.52;
+        }
+      }
+
+      const wifiTput = apActive ? Math.round(wifiBw * 6.8 * (effectiveEirp / 36) * shareWifi) : 0;
+      const nruTput = nruActive ? Math.round(nruBw * 4.7 * Math.min(1, ueCount / 8) * shareNru) : 0;
+
+      const collPct = (apActive && nruActive && overlap > 0)
+        ? (lbtMode === 'off' ? '41.8' : Math.max(1.5, Math.min(28.0, ((edThresh + 86) * 0.45) + (ueCount * 0.18))).toFixed(1))
+        : '0.0';
+
+      document.getElementById('kpi-wifi-tput').textContent = `${wifiTput} Mbps`;
+      document.getElementById('kpi-nru-tput').textContent = `${nruTput} Mbps`;
+      document.getElementById('kpi-lbt-coll').textContent = `${collPct} %`;
+
+      syncFileEditor();
+    }
+
+    function drawSpectrumAnalyzer() {
+      const canvas = document.getElementById('spectrum-canvas');
+      if (!canvas) return;
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+
+      if (canvas.width !== Math.floor(rect.width * dpr) || canvas.height !== Math.floor(rect.height * dpr)) {
+        canvas.width = Math.floor(rect.width * dpr);
+        canvas.height = Math.floor(rect.height * dpr);
+      }
+
+      const ctx = canvas.getContext('2d');
+      ctx.save();
+      ctx.scale(dpr, dpr);
+
+      const W = rect.width;
+      const H = rect.height;
+      ctx.fillStyle = '#050914';
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.strokeStyle = 'rgba(30, 41, 59, 0.75)';
+      ctx.lineWidth = 1;
+      for (let i = 1; i <= 4; i++) {
+        const y = (H / 5) * i;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(W, y);
+        ctx.stroke();
+      }
+
+      const fStart = 5925;
+      const fSpan = 1200;
+      const toX = (f) => ((f - fStart) / fSpan) * W;
+
+      const x6425 = toX(6425);
+      ctx.setLineDash([3, 3]);
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.5)';
+      ctx.beginPath();
+      ctx.moveTo(x6425, 10);
+      ctx.lineTo(x6425, H - 18);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      const { wifiFreq, wifiBw, nruFreq, nruBw, edThresh, incumbentFS, gpsStatus, afcMode } = STATE.rf;
+      const gpsOk = gpsStatus === 'lock3d';
+      const hitsFS = incumbentFS && Math.abs(wifiFreq - 6425) < (wifiBw / 2 + 20);
+      const eirp = (!gpsOk || afcMode === 'lpi') ? 24 : hitsFS ? 18 : 36;
+
+      if (STATE.hardware.ap) {
+        const x1 = toX(wifiFreq - wifiBw / 2);
+        const x2 = toX(wifiFreq + wifiBw / 2);
+        const hBar = (eirp / 40) * (H * 0.66);
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.24)';
+        ctx.fillRect(x1, H - 18 - hBar, x2 - x1, hBar);
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(x1, H - 18 - hBar, x2 - x1, hBar);
+      }
+
+      if (STATE.hardware.callbox) {
+        const x1 = toX(nruFreq - nruBw / 2);
+        const x2 = toX(nruFreq + nruBw / 2);
+        const hBar = H * 0.52;
+        ctx.fillStyle = 'rgba(245, 158, 11, 0.22)';
+        ctx.fillRect(x1, H - 18 - hBar, x2 - x1, hBar);
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(x1, H - 18 - hBar, x2 - x1, hBar);
+      }
+
+      if (incumbentFS) {
+        ctx.fillStyle = 'rgba(244, 63, 94, 0.45)';
+        ctx.fillRect(x6425 - 6, 14, 12, H - 32);
+        ctx.fillStyle = '#fda4af';
+        ctx.font = '10px JetBrains Mono, monospace';
+        ctx.fillText('FS ANATEL', x6425 - 26, 12);
+      }
+
+      const yEd = H - 18 - ((edThresh + 95) / 50) * (H * 0.72);
+      ctx.setLineDash([5, 4]);
+      ctx.strokeStyle = '#10b981';
+      ctx.beginPath();
+      ctx.moveTo(0, yEd);
+      ctx.lineTo(W, yEd);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      for (let px = 0; px <= W; px += 4) {
+        const f = fStart + (px / W) * fSpan;
+        let dbm = -93 + Math.random() * 3.5;
+        if (STATE.hardware.ap && Math.abs(f - wifiFreq) <= wifiBw / 2) {
+          dbm = -92 + (eirp * 1.48) + (Math.random() * 3 - 1.5);
+        }
+        if (STATE.hardware.callbox && Math.abs(f - nruFreq) <= nruBw / 2) {
+          dbm = Math.max(dbm, -47 + (Math.random() * 3 - 1.5));
+        }
+        const py = H - 18 - ((dbm + 98) / 72) * (H * 0.8);
+        if (px === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '10px JetBrains Mono, monospace';
+      ctx.fillText('5925 MHz', 6, H - 5);
+      ctx.fillText('6425 MHz', x6425 - 24, H - 5);
+      ctx.fillText('7125 MHz', W - 54, H - 5);
+
+      ctx.restore();
+    }
+
+    // 6. EDITOR DE ARQUIVOS CONFIG & JSON
+    function syncFileEditor() {
+      const sel = document.getElementById('file-selector').value;
+      const editor = document.getElementById('file-editor');
+      const { gpsStatus, afcMode, lbtMode, wifiFreq, wifiBw, nruFreq, nruBw, edThresh, ueCount } = STATE.rf;
+
+      const contents = {
+        'eap772_afc_req.json': JSON.stringify({
+          version: '1.4',
+          availableSpectrumInquiryRequests: [{
+            requestId: 'inatel-eap772-ota-001',
+            deviceDescriptor: {
+              serialNumber: 'TPLINK-EAP772-OUTDOOR-01',
+              certificationId: [{ rulesetId: 'ANATEL_6GHZ_AFC_BR', id: 'INATEL-LAB-6G' }]
+            },
+            location: {
+              ellipse: {
+                center: {
+                  latitude: gpsStatus === 'lock3d' ? -22.2571 : null,
+                  longitude: gpsStatus === 'lock3d' ? -45.7034 : null
+                },
+                majorAxis: gpsStatus === 'lock3d' ? 10 : 9999,
+                minorAxis: gpsStatus === 'lock3d' ? 10 : 9999
+              },
+              elevation: { height: 2.0, heightType: 'AGL', verticalUncertainty: 2 },
+              indoorDeployment: 0
+            },
+            inquiredFrequencyRange: [{
+              lowFrequency: wifiFreq - wifiBw / 2,
+              highFrequency: wifiFreq + wifiBw / 2
+            }]
+          }]
+        }, null, 2),
+
+        'eap772_system.conf': [
+          `# TP-Link Omada EAP772-Outdoor (IP68) - Configuracao 6 GHz + GNSS Integrado`,
+          `device_model=EAP772-Outdoor`,
+          `gnss.integrated.enabled=true`,
+          `gnss.band=L1_1575.42MHz`,
+          `gnss.status=${gpsStatus}`,
+          `afc.mode=${afcMode}`,
+          `afc.server_url=http://192.168.10.1:8000/api/v1/availableSpectrumInquiry`,
+          `radio.6g.centerFrequencyMhz=${wifiFreq}`,
+          `radio.6g.bandwidthMhz=${wifiBw}`,
+          `radio.6g.cca_ed_threshold_dbm=${edThresh}`
+        ].join('\n'),
+
+        'gnb-nru-6ghz.cfg': [
+          `# Amarisoft Callbox Advanced - gNB 5G NR-U (Banda n96)`,
+          `rf_driver: { name: "sdr", args: "dev0=/dev/sdr0" },`,
+          `tx_gain: 64.0,`,
+          `rx_gain: 34.0,`,
+          `cell_default: {`,
+          `  band: 96,`,
+          `  centerFrequencyMhz: ${nruFreq},`,
+          `  bandwidthMhz: ${nruBw},`,
+          `  lbt_mode: "${lbtMode}",`,
+          `  lbt_threshold_dbm: ${edThresh}`,
+          `}`
+        ].join('\n'),
+
+        'ue-nru-6ghz.cfg': [
+          `# Amarisoft E64 Sandbox - Emulador Multi-UE 5G NR-U (OTA Via Ar)`,
+          `ue_count: ${ueCount},`,
+          `band: 96,`,
+          `centerFrequencyMhz: ${nruFreq},`,
+          `bandwidthMhz: ${nruBw},`,
+          `propagation_mode: "ota_over_the_air_no_combiner"`
+        ].join('\n')
+      };
+
+      editor.value = contents[sel] || '';
+    }
+
+    function applyFileChanges() {
+      const txt = document.getElementById('file-editor').value;
+      const file = document.getElementById('file-selector').value;
+
+      const extractNum = (re) => {
+        const m = txt.match(re);
+        return m ? Number(m[1]) : null;
+      };
+
+      const cf = extractNum(/centerFrequencyMhz["']?\s*[:=]\s*(\d+)/);
+      const bw = extractNum(/bandwidthMhz["']?\s*[:=]\s*(\d+)/);
+      const ues = extractNum(/ue_count["']?\s*[:=]\s*(\d+)/);
+      const ed = extractNum(/(?:cca_ed_threshold_dbm|lbt_threshold_dbm)["']?\s*[:=]\s*(-?\d+)/);
+
+      if (file.includes('eap772')) {
+        if (cf && cf >= 5955 && cf <= 7115) {
+          STATE.rf.wifiFreq = cf;
+          document.getElementById('ctrl-wifi-freq').value = cf;
+        }
+        if (bw && [20, 40, 80, 160, 320].includes(bw)) {
+          STATE.rf.wifiBw = bw;
+          document.getElementById('ctrl-wifi-bw').value = bw;
+        }
+      } else {
+        if (cf && cf >= 5955 && cf <= 7115) {
+          STATE.rf.nruFreq = cf;
+          document.getElementById('ctrl-nru-freq').value = cf;
+        }
+        if (bw && [20, 40, 60, 80, 100].includes(bw)) {
+          STATE.rf.nruBw = bw;
+          document.getElementById('ctrl-nru-bw').value = bw;
+        }
+      }
+
+      if (ues && ues >= 1 && ues <= 64) {
+        STATE.rf.ueCount = ues;
+        document.getElementById('ctrl-ue-count').value = ues;
+      }
+      if (ed && ed >= -82 && ed <= -52) {
+        STATE.rf.edThresh = ed;
+        document.getElementById('ctrl-ed-thresh').value = ed;
+      }
+
+      updateAll();
+      showToast('Parâmetros aplicados na simulação!');
+    }
+
+    // 7. MODO LIVRE & REINICIAR BANCADA
+    function unlockAllFreeMode() {
+      STATE.mode = 'free';
+      Object.keys(STATE.hardware).forEach(k => STATE.hardware[k] = true);
+      VALID_LINKS.forEach((l, i) => {
+        if (!isConnected(l.p1, l.p2)) {
+          STATE.cables.push({ id: `free_${i}`, p1: l.p1, p2: l.p2, kind: l.kind, label: l.label });
+        }
+      });
+      Object.keys(STATE.commands).forEach(k => STATE.commands[k] = true);
+      STATE.currentStep = 5;
+      clearActiveWiring();
+
+      document.getElementById('btn-mode-free').className = 'px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-semibold transition cursor-pointer';
+      document.getElementById('btn-mode-guided').className = 'px-2.5 py-1 rounded-lg text-slate-300 hover:text-white font-medium transition cursor-pointer';
+      appendConsole('[Modo Livre] Todos os 6 equipamentos, 5 cabos e serviços foram ativados na bancada!', 'text-lab-emerald');
+      updateAll();
+    }
+
+    function resetBench() {
+      STATE.mode = 'guided';
+      STATE.currentStep = 1;
+      clearActiveWiring();
+      Object.keys(STATE.hardware).forEach(k => STATE.hardware[k] = false);
+      STATE.cables = [];
+      Object.keys(STATE.commands).forEach(k => STATE.commands[k] = false);
+
+      document.getElementById('btn-mode-guided').className = 'px-2.5 py-1 rounded-lg bg-sky-600 text-white font-semibold transition cursor-pointer';
+      document.getElementById('btn-mode-free').className = 'px-2.5 py-1 rounded-lg text-slate-300 hover:text-white font-medium transition cursor-pointer';
+      document.getElementById('console-output').innerHTML = '<div class="text-lab-sky">Bancada reiniciada. Comece pela Etapa 1 (PC Ubuntu + Switch 2.5GbE).</div>';
+      updateAll();
+    }
+
+    function updateAll() {
+      renderBenchSvg();
+      renderGuidePanel();
+      updateRfKpisAndEditor();
+    }
+
+    // 8. INICIALIZAÇÃO E EVENTOS
+    window.onload = function () {
+      setupDeterministicPortWiring();
+
+      document.getElementById('btn-cancel-wire').addEventListener('click', () => {
+        clearActiveWiring();
+        document.getElementById('wiring-prompt').textContent = 'Seleção cancelada.';
+      });
+
+      document.getElementById('btn-mode-free').addEventListener('click', unlockAllFreeMode);
+      document.getElementById('btn-mode-guided').addEventListener('click', () => {
+        STATE.mode = 'guided';
+        document.getElementById('btn-mode-guided').className = 'px-2.5 py-1 rounded-lg bg-sky-600 text-white font-semibold transition cursor-pointer';
+        document.getElementById('btn-mode-free').className = 'px-2.5 py-1 rounded-lg text-slate-300 hover:text-white font-medium transition cursor-pointer';
+        updateAll();
+      });
+      document.getElementById('btn-reset-bench').addEventListener('click', resetBench);
+
+      document.querySelectorAll('.tab-nav-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = btn.getAttribute('data-tab');
+          document.querySelectorAll('.tab-nav-btn').forEach(b => {
+            b.className = 'tab-nav-btn py-2 px-2.5 rounded-xl text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer';
+          });
+          btn.className = 'tab-nav-btn py-2 px-2.5 rounded-xl text-xs font-semibold bg-sky-600 text-white transition cursor-pointer';
+
+          document.querySelectorAll('.tab-pane').forEach(p => p.classList.add('hidden'));
+          const activePane = document.getElementById(target);
+          activePane.classList.remove('hidden');
+          activePane.classList.add('flex');
+        });
+      });
+
+      document.getElementById('btn-fill-command').addEventListener('click', () => {
+        const step = STEPS.find(s => s.id === STATE.currentStep) || STEPS[0];
+        const inp = document.getElementById('console-input');
+        const idx = step.commands.indexOf(inp.value);
+        inp.value = step.commands[(idx + 1) % step.commands.length];
+        inp.focus();
+      });
+
+      document.getElementById('console-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const inp = document.getElementById('console-input');
+        const val = inp.value;
+        inp.value = '';
+        runConsoleCommand(val);
+      });
+
+      document.getElementById('btn-clear-console').addEventListener('click', () => {
+        document.getElementById('console-output').innerHTML = '';
+      });
+
+      document.getElementById('ctrl-gps-status').addEventListener('change', (e) => {
+        STATE.rf.gpsStatus = e.target.value;
+        updateAll();
+      });
+      document.getElementById('ctrl-afc-mode').addEventListener('change', (e) => {
+        STATE.rf.afcMode = e.target.value;
+        updateAll();
+      });
+      document.getElementById('ctrl-lbt-mode').addEventListener('change', (e) => {
+        STATE.rf.lbtMode = e.target.value;
+        updateAll();
+      });
+      document.getElementById('btn-toggle-fs').addEventListener('click', () => {
+        STATE.rf.incumbentFS = !STATE.rf.incumbentFS;
+        updateAll();
+      });
+      document.getElementById('ctrl-wifi-freq').addEventListener('input', (e) => {
+        STATE.rf.wifiFreq = Number(e.target.value);
+        updateAll();
+      });
+      document.getElementById('ctrl-wifi-bw').addEventListener('change', (e) => {
+        STATE.rf.wifiBw = Number(e.target.value);
+        updateAll();
+      });
+      document.getElementById('ctrl-nru-freq').addEventListener('input', (e) => {
+        STATE.rf.nruFreq = Number(e.target.value);
+        updateAll();
+      });
+      document.getElementById('ctrl-nru-bw').addEventListener('change', (e) => {
+        STATE.rf.nruBw = Number(e.target.value);
+        updateAll();
+      });
+      document.getElementById('ctrl-ed-thresh').addEventListener('input', (e) => {
+        STATE.rf.edThresh = Number(e.target.value);
+        updateAll();
+      });
+      document.getElementById('ctrl-ue-count').addEventListener('input', (e) => {
+        STATE.rf.ueCount = Number(e.target.value);
+        updateAll();
+      });
+
+      document.getElementById('file-selector').addEventListener('change', syncFileEditor);
+      document.getElementById('btn-apply-file').addEventListener('click', applyFileChanges);
+
+      document.getElementById('btn-export-bench').addEventListener('click', () => {
+        const exportData = {
+          mode: STATE.mode,
+          currentStep: STATE.currentStep,
+          hardware: STATE.hardware,
+          cables: STATE.cables,
+          commands: STATE.commands,
+          rf: STATE.rf
+        };
+        const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'bancada_eap772_outdoor_6ghz_inatel.json';
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+
+      document.getElementById('input-import-bench').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const parsed = JSON.parse(ev.target.result);
+            if (parsed.hardware) Object.assign(STATE.hardware, parsed.hardware);
+            if (Array.isArray(parsed.cables)) STATE.cables = parsed.cables;
+            if (parsed.commands) Object.assign(STATE.commands, parsed.commands);
+            if (parsed.rf) Object.assign(STATE.rf, parsed.rf);
+            if (parsed.currentStep) STATE.currentStep = parsed.currentStep;
+            clearActiveWiring();
+            updateAll();
+            showToast('Bancada importada com sucesso!');
+          } catch {
+            showToast('Arquivo JSON inválido.');
+          }
+        };
+        reader.readAsText(file);
+      });
+
+      updateAll();
+      setInterval(drawSpectrumAnalyzer, 250);
+    };
+  </script>
+</body>
+</html>
