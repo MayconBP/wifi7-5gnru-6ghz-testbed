@@ -1,0 +1,1803 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>INATEL • Simulador Visual de Coexistência em 6 GHz (Borda 6425 MHz & Contenção LBT)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            sci: {
+              bg: '#080e1a',
+              panel: '#0f172a',
+              card: '#131f35',
+              border: '#22314d',
+              wifi: '#38bdf8',
+              nru: '#f59e0b',
+              danger: '#ef4444',
+              ok: '#10b981'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #080e1a; }
+    ::-webkit-scrollbar-thumb { background: #22314d; border-radius: 9999px; }
+
+    input[type="range"] {
+      accent-color: #38bdf8;
+      cursor: pointer;
+    }
+    input[type="range"].range-nru {
+      accent-color: #f59e0b;
+    }
+    input[type="range"].range-phy {
+      accent-color: #10b981;
+    }
+
+    /* Modo Figura (LaTeX): oculta controles laterais e exibe apenas gráficos + KPIs em alta definição */
+    body.figure-mode .hide-in-figure {
+      display: none !important;
+    }
+    body.figure-mode .charts-column {
+      grid-column: span 12 / span 12 !important;
+      max-width: 1280px;
+      margin: 0 auto;
+      width: 100%;
+    }
+    body.figure-mode {
+      background-color: #060b14;
+    }
+  </style>
+</head>
+<body class="bg-sci-bg text-slate-100 font-sans min-h-screen flex flex-col">
+
+  <!-- CABEÇALHO INSTITUCIONAL & PRESETS -->
+  <header class="bg-sci-panel/95 border-b border-sci-border px-4 sm:px-6 py-3 sticky top-0 z-30 backdrop-blur">
+    <div class="max-w-[1920px] mx-auto flex flex-col gap-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p id="txt-inst" class="text-[11px] font-mono font-bold tracking-widest uppercase text-sci-wifi">
+            INICIAÇÃO CIENTÍFICA • INATEL • ENGENHARIA DE TELECOMUNICAÇÕES
+          </p>
+          <h1 id="txt-title" class="text-base sm:text-lg font-bold text-white tracking-tight">
+            Simulador Visual de Coexistência em 6 GHz (Borda 6425 MHz &amp; Contenção LBT)
+          </h1>
+          <p id="txt-subtitle" class="text-xs text-slate-400">
+            Análise PHY/MAC: Wi-Fi 7 (IEEE 802.11be + OpenAFC) vs. 5G NR-U (Amarisoft Callbox Advanced &amp; E64)
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btn-figure-mode" type="button" class="px-3 py-1.5 rounded-xl bg-indigo-600/25 hover:bg-indigo-600/40 text-indigo-200 border border-indigo-400/40 text-xs font-semibold transition cursor-pointer">
+            Modo Figura (LaTeX)
+          </button>
+          <button id="btn-export-png" type="button" class="px-3 py-1.5 rounded-xl bg-sky-600/20 hover:bg-sky-600/35 text-sky-300 border border-sky-500/40 text-xs font-semibold transition cursor-pointer">
+            Exportar PNG (HD)
+          </button>
+          <button id="btn-lang-toggle" type="button" class="px-3 py-1.5 rounded-xl bg-sci-card hover:bg-slate-800 text-slate-100 border border-sci-border text-xs font-mono font-bold transition cursor-pointer">
+            PT / EN
+          </button>
+          <button id="btn-export-csv" type="button" class="px-3 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/35 text-emerald-300 border border-emerald-500/40 text-xs font-semibold transition cursor-pointer">
+            Exportar CSV
+          </button>
+        </div>
+      </div>
+
+      <!-- Barra de Cenários Pré-definidos (Presets) -->
+      <div class="hide-in-figure flex flex-wrap items-center gap-2 pt-1 border-t border-sci-border/70">
+        <span id="txt-presets-lbl" class="text-[11px] font-mono uppercase text-slate-400 mr-1">Cenários:</span>
+        <button type="button" data-preset="border6425" class="preset-btn px-2.5 py-1 rounded-lg bg-sky-600 text-white text-xs font-semibold border border-sky-400/50 transition cursor-pointer">
+          1. Borda Limpa 6425 MHz (160 vs 100 MHz)
+        </button>
+        <button type="button" data-preset="overlap320" class="preset-btn px-2.5 py-1 rounded-lg bg-sci-card hover:bg-slate-800 text-slate-200 text-xs font-medium border border-sci-border transition cursor-pointer">
+          2. Sobreposição Parcial (320 vs 100 MHz)
+        </button>
+        <button type="button" data-preset="cochannelCalibrated" class="preset-btn px-2.5 py-1 rounded-lg bg-sci-card hover:bg-slate-800 text-slate-200 text-xs font-medium border border-sci-border transition cursor-pointer">
+          3. Co-Canal Calibrado (LBT -62 dBm)
+        </button>
+        <button type="button" data-preset="hiddenNode" class="preset-btn px-2.5 py-1 rounded-lg bg-sci-card hover:bg-slate-800 text-slate-200 text-xs font-medium border border-sci-border transition cursor-pointer">
+          4. Hidden Node / Limiar Descalibrado (-52 dBm)
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast de Feedback -->
+  <div id="toast-msg" class="hidden fixed bottom-4 right-4 z-50 px-4 py-2.5 rounded-xl bg-sci-panel border border-sci-wifi/60 text-xs text-white shadow-2xl"></div>
+
+  <!-- CORPO PRINCIPAL -->
+  <main class="flex-1 grid grid-cols-1 xl:grid-cols-12 gap-4 p-3 sm:p-5 max-w-[1920px] w-full mx-auto">
+
+    <!-- COLUNA ESQUERDA (4 COLUNAS): CONTROLES INTERATIVOS PHY / MAC / CANAL -->
+    <aside class="hide-in-figure xl:col-span-4 flex flex-col gap-3">
+
+      <!-- Grupo 1: Wi-Fi 7 (802.11be + OpenAFC) -->
+      <div class="bg-sci-panel border border-sci-border rounded-2xl p-3.5 space-y-2.5">
+        <div class="flex items-center justify-between border-b border-sci-border pb-2">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-sci-wifi"></span>
+            <h2 id="grp-wifi-title" class="text-xs font-bold uppercase tracking-wider text-sci-wifi">
+              Wi-Fi 7 (IEEE 802.11be + OpenAFC)
+            </h2>
+          </div>
+          <span id="badge-wifi-band" class="text-[10px] font-mono px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-400/30">
+            6265–6425 MHz
+          </span>
+        </div>
+
+        <!-- Botões Rápidos de Largura de Banda Wi-Fi 7 -->
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-[11px] text-slate-400" data-i18n="lblBw">Largura de Banda (BW)</span>
+            <span id="val-wifi-bw-tag" class="text-[11px] font-mono font-bold text-sci-wifi">160 MHz (U-NII-5)</span>
+          </div>
+          <div id="wifi-bw-pills" class="grid grid-cols-5 gap-1">
+            <button type="button" data-wbw="20" class="wbw-pill py-1 rounded-lg text-[11px] font-mono font-semibold bg-sci-bg border border-sci-border text-slate-300 hover:text-white cursor-pointer">20M</button>
+            <button type="button" data-wbw="40" class="wbw-pill py-1 rounded-lg text-[11px] font-mono font-semibold bg-sci-bg border border-sci-border text-slate-300 hover:text-white cursor-pointer">40M</button>
+            <button type="button" data-wbw="80" class="wbw-pill py-1 rounded-lg text-[11px] font-mono font-semibold bg-sci-bg border border-sci-border text-slate-300 hover:text-white cursor-pointer">80M</button>
+            <button type="button" data-wbw="160" class="wbw-pill py-1 rounded-lg text-[11px] font-mono font-bold bg-sky-600 border border-sky-400 text-white cursor-pointer">160M</button>
+            <button type="button" data-wbw="320" class="wbw-pill py-1 rounded-lg text-[11px] font-mono font-semibold bg-sci-bg border border-sci-border text-slate-300 hover:text-white cursor-pointer">320M</button>
+          </div>
+        </div>
+
+        <!-- Canal Central Válido 802.11be + Limitação Regulatória Anatel -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs pt-0.5">
+          <div>
+            <label for="in-wifi-channel" class="block text-[11px] text-slate-400 mb-1" data-i18n="lblWifiChan">Canal Central 6 GHz (PSC / Padrão)</label>
+            <select id="in-wifi-channel" class="w-full bg-sci-bg border border-sci-border rounded-lg px-2 py-1 text-xs font-mono text-white"></select>
+          </div>
+
+          <div class="flex flex-col justify-end">
+            <label class="flex items-center gap-2 bg-sci-bg border border-sci-border rounded-lg px-2.5 py-1.5 cursor-pointer">
+              <input id="in-anatel-limit" type="checkbox" checked class="rounded accent-sky-400 cursor-pointer" />
+              <span id="txt-anatel-lbl" class="text-[11px] text-slate-200 leading-tight">Limite Anatel ≤ 6425 MHz</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2.5 text-xs pt-1">
+          <div>
+            <div class="flex justify-between text-[10px] text-slate-400 mb-1">
+              <span>EIRP</span>
+              <span id="val-wifi-eirp" class="font-mono text-slate-200">36 dBm</span>
+            </div>
+            <input id="in-wifi-eirp" type="range" min="24" max="36" step="1" value="36" class="w-full" />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-[10px] text-slate-400 mb-1">
+              <span>ACLR</span>
+              <span id="val-wifi-aclr" class="font-mono text-slate-200">38 dB</span>
+            </div>
+            <input id="in-wifi-aclr" type="range" min="30" max="52" step="1" value="38" class="w-full" />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-[10px] text-slate-400 mb-1">
+              <span>CCA-ED</span>
+              <span id="val-wifi-ed" class="font-mono text-slate-200">-62 dBm</span>
+            </div>
+            <input id="in-wifi-ed" type="range" min="-82" max="-52" step="1" value="-62" class="w-full" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Grupo 2: 5G NR-U (Amarisoft Callbox + E64) -->
+      <div class="bg-sci-panel border border-sci-border rounded-2xl p-3.5 space-y-2.5">
+        <div class="flex items-center justify-between border-b border-sci-border pb-2">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-sci-nru"></span>
+            <h2 id="grp-nru-title" class="text-xs font-bold uppercase tracking-wider text-sci-nru">
+              5G NR-U (Amarisoft Callbox + E64)
+            </h2>
+          </div>
+          <span id="badge-nru-band" class="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-400/30">
+            6425–6525 MHz
+          </span>
+        </div>
+
+        <!-- Botões Rápidos de Largura de Banda 5G NR-U (10 a 100 MHz) -->
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-[11px] text-slate-400" data-i18n="lblBw">Largura de Banda (BW)</span>
+            <span id="val-nru-bw-tag" class="text-[11px] font-mono font-bold text-sci-nru">100 MHz (273 RBs)</span>
+          </div>
+          <div id="nru-bw-pills" class="grid grid-cols-7 gap-1">
+            <button type="button" data-nbw="10" class="nbw-pill py-1 rounded-lg text-[10px] font-mono font-semibold bg-sci-bg border border-sci-border text-slate-300 hover:text-white cursor-pointer">10M</button>
+            <button type="button" data-nbw="20" class="nbw-pill py-1 rounded-lg text-[10px] font-mono font-semibold bg-sci-bg border border-sci-border text-slate-300 hover:text-white cursor-pointer">20M</button>
+            <button type="button" data-nbw="40" class="nbw-pill py-1 rounded-lg text-[10px] font-mono font-semibold bg-sci-bg border border-sci-border text-slate-300 hover:text-white cursor-pointer">40M</button>
+            <button type="button" data-nbw="50" class="nbw-pill py-1 rounded-lg text-[10px] font-mono font-semibold bg-sci-bg border border-sci-border text-slate-300 hover:text-white cursor-pointer">50M</button>
+            <button type="button" data-nbw="60" class="nbw-pill py-1 rounded-lg text-[10px] font-mono font-semibold bg-sci-bg border border-sci-border text-slate-300 hover:text-white cursor-pointer">60M</button>
+            <button type="button" data-nbw="80" class="nbw-pill py-1 rounded-lg text-[10px] font-mono font-semibold bg-sci-bg border border-sci-border text-slate-300 hover:text-white cursor-pointer">80M</button>
+            <button type="button" data-nbw="100" class="nbw-pill py-1 rounded-lg text-[10px] font-mono font-bold bg-amber-600 border border-amber-400 text-white cursor-pointer">100M</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex justify-between text-[11px] text-slate-400 mb-1">
+            <span data-i18n="lblCenterFreq">Freq. Central (5935–7115 MHz, passo 1 MHz)</span>
+            <span id="val-nru-freq" class="font-mono text-sci-nru font-semibold">6475 MHz</span>
+          </div>
+          <input id="in-nru-freq" type="range" min="5935" max="7115" step="1" value="6475" class="w-full range-nru" />
+          <button id="btn-snap-border-nru" type="button" class="mt-1.5 w-full py-1 px-2 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-400/40 text-[11px] font-mono font-semibold transition cursor-pointer">
+            ⚡ Encostar Borda Inferior em 6425 MHz
+          </button>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2.5 text-xs pt-0.5">
+          <div>
+            <div class="flex justify-between text-[10px] text-slate-400 mb-1">
+              <span>EIRP</span>
+              <span id="val-nru-eirp" class="font-mono text-slate-200">26 dBm</span>
+            </div>
+            <input id="in-nru-eirp" type="range" min="20" max="33" step="1" value="26" class="w-full range-nru" />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-[10px] text-slate-400 mb-1">
+              <span>ACLR</span>
+              <span id="val-nru-aclr" class="font-mono text-slate-200">35 dB</span>
+            </div>
+            <input id="in-nru-aclr" type="range" min="28" max="50" step="1" value="35" class="w-full range-nru" />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-[10px] text-slate-400 mb-1">
+              <span>LBT-ED</span>
+              <span id="val-nru-ed" class="font-mono text-slate-200">-62 dBm</span>
+            </div>
+            <input id="in-nru-ed" type="range" min="-82" max="-52" step="1" value="-62" class="w-full range-nru" />
+          </div>
+        </div>
+
+        <div>
+          <label for="in-nru-lbt-mode" class="block text-[11px] text-slate-400 mb-1" data-i18n="lblLbtMode">Mecanismo de Acesso ao Canal (LBT)</label>
+          <select id="in-nru-lbt-mode" class="w-full bg-sci-bg border border-sci-border rounded-lg px-2.5 py-1.5 text-xs text-white">
+            <option value="cat4" selected>LBT Cat 4 (Contention Window Dinâmico)</option>
+            <option value="cat2">LBT Cat 2 (CCA Fixo 25 µs)</option>
+            <option value="off">Sem LBT / Duty Cycle Contínuo</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Grupo 3: Canal Físico & Incumbente FS -->
+      <div class="bg-sci-panel border border-sci-border rounded-2xl p-3.5 space-y-2.5">
+        <div class="flex items-center justify-between border-b border-sci-border pb-2">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-sci-ok"></span>
+            <h2 id="grp-phy-title" class="text-xs font-bold uppercase tracking-wider text-sci-ok">
+              Canal Físico OTA &amp; Proteção OpenAFC
+            </h2>
+          </div>
+          <span id="badge-pathloss" class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-400/30">
+            PL: 54.6 dB
+          </span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 text-xs">
+          <div>
+            <div class="flex justify-between text-[11px] text-slate-400 mb-1">
+              <span data-i18n="lblDist">Distância OTA</span>
+              <span id="val-phy-dist" class="font-mono text-sci-ok font-semibold">3 m</span>
+            </div>
+            <input id="in-phy-dist" type="range" min="1" max="100" step="1" value="3" class="w-full range-phy" />
+          </div>
+
+          <div>
+            <label for="in-phy-bel" class="block text-[11px] text-slate-400 mb-1" data-i18n="lblBel">Parede / BEL</label>
+            <select id="in-phy-bel" class="w-full bg-sci-bg border border-sci-border rounded-lg px-2 py-1 text-xs text-white">
+              <option value="0" selected>0 dB (Bancada OTA Direta)</option>
+              <option value="10">10 dB (Divisória Drywall)</option>
+              <option value="20">20 dB (Parede Alvenaria)</option>
+              <option value="30">30 dB (Parede Concreto)</option>
+            </select>
+          </div>
+        </div>
+
+        <label class="flex items-start gap-2.5 pt-1.5 border-t border-sci-border cursor-pointer">
+          <input id="in-fs-active" type="checkbox" class="mt-0.5 rounded accent-rose-500 cursor-pointer" />
+          <span id="txt-fs-chk" class="text-xs text-slate-200 leading-snug">
+            Ativar Enlace Incumbente FS (6425 MHz) com Proteção OpenAFC
+          </span>
+        </label>
+      </div>
+
+      <!-- Caixa de Diagnóstico Físico / MAC -->
+      <div class="bg-sci-panel border border-sci-border rounded-2xl p-3.5 flex-1 flex flex-col justify-between">
+        <div>
+          <h3 id="txt-diag-title" class="text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">
+            Diagnóstico Físico (PHY) &amp; Acesso ao Meio (MAC)
+          </h3>
+          <p id="txt-diag-body" class="text-xs text-slate-300 leading-relaxed"></p>
+        </div>
+        <div class="mt-3 pt-2 border-t border-sci-border flex items-center justify-between text-[10px] font-mono text-slate-500">
+          <span>FSPL(6.4 GHz) + BEL</span>
+          <span id="txt-diag-formula">I_rx = EIRP_tx - PL_total - ACLR_eff</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- COLUNA DIREITA (8 COLUNAS): GRÁFICO 1 (ESPECTRO) + GRÁFICO 2 (CONTENÇÃO MAC) + KPIs -->
+    <section class="charts-column xl:col-span-8 flex flex-col gap-3">
+
+      <!-- GRÁFICO 1: ANALISADOR DE ESPECTRO 6 GHz (5925 - 7125 MHz) -->
+      <div class="bg-sci-panel border border-sci-border rounded-2xl p-3.5 flex flex-col gap-2 shadow-xl">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 id="chart1-title" class="text-xs sm:text-sm font-bold text-white">
+              1. Analisador de Espectro 6 GHz em Tempo Real (5925 – 7125 MHz)
+            </h2>
+            <p id="chart1-sub" class="text-[11px] text-slate-400">
+              Sub-bandas U-NII-5 a U-NII-8, fronteira regulatória em 6425 MHz, saias ACLR e limiares ED
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3 text-[11px] font-mono">
+            <span class="flex items-center gap-1.5 text-sci-wifi">
+              <span class="w-3 h-1 bg-sci-wifi inline-block rounded"></span> Wi-Fi 7
+            </span>
+            <span class="flex items-center gap-1.5 text-sci-nru">
+              <span class="w-3 h-1 bg-sci-nru inline-block rounded"></span> 5G NR-U
+            </span>
+            <span class="flex items-center gap-1.5 text-rose-400">
+              <span class="w-3 h-2.5 bg-rose-500/40 border border-rose-400 inline-block rounded-sm"></span> Overlap / ACLR
+            </span>
+          </div>
+        </div>
+
+        <div class="w-full h-[250px] sm:h-[280px] bg-[#050913] rounded-xl border border-sci-border overflow-hidden">
+          <canvas id="canvas-spectrum" class="w-full h-full block"></canvas>
+        </div>
+      </div>
+
+      <!-- GRÁFICO 2: LINHA DO TEMPO DE CONTENÇÃO MAC / PHY (2000 µs) -->
+      <div class="bg-sci-panel border border-sci-border rounded-2xl p-3.5 flex flex-col gap-2 shadow-xl">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 id="chart2-title" class="text-xs sm:text-sm font-bold text-white">
+              2. Linha do Tempo de Contenção de Canal MAC / PHY (Janela 2000 µs)
+            </h2>
+            <p id="chart2-sub" class="text-[11px] text-slate-400">
+              Osciloscópio lógico sincronizado: EDCA (Wi-Fi 7) vs. LBT Cat 4 / Cat 2 (5G NR-U)
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3 text-[11px] font-mono">
+            <span class="flex items-center gap-1.5 text-sci-wifi">
+              <span class="w-2.5 h-2.5 bg-sci-wifi/80 inline-block rounded-sm"></span> TX PPDU
+            </span>
+            <span class="flex items-center gap-1.5 text-sci-nru">
+              <span class="w-2.5 h-2.5 bg-sci-nru/80 inline-block rounded-sm"></span> COT 5G
+            </span>
+            <span class="flex items-center gap-1.5 text-slate-400">
+              <span class="w-2.5 h-2.5 bg-slate-600/60 border border-slate-400 inline-block rounded-sm"></span> CCA/LBT Busy
+            </span>
+            <span class="flex items-center gap-1.5 text-rose-400">
+              <span class="w-2.5 h-2.5 bg-rose-500 inline-block rounded-sm"></span> Colisão
+            </span>
+          </div>
+        </div>
+
+        <div class="w-full h-[215px] sm:h-[235px] bg-[#050913] rounded-xl border border-sci-border overflow-hidden">
+          <canvas id="canvas-mac" class="w-full h-full block"></canvas>
+        </div>
+      </div>
+
+      <!-- GRÁFICO 3: CURVA DE VARREDURA PARAMÉTRICA (VAZÃO & COLISÃO VS. FREQ. 5G NR-U) -->
+      <div class="bg-sci-panel border border-sci-border rounded-2xl p-3.5 flex flex-col gap-2 shadow-xl">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 id="chart3-title" class="text-xs sm:text-sm font-bold text-white">
+              3. Curva de Varredura Espectral (Vazão Agregada &amp; Colisões vs. Fc 5G NR-U)
+            </h2>
+            <p id="chart3-sub" class="text-[11px] text-slate-400">
+              Caracterização paramétrica completa através da borda de 6425 MHz (marcador verde = ponto atual)
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3 text-[11px] font-mono">
+            <span class="flex items-center gap-1.5 text-sci-wifi">
+              <span class="w-3 h-0.5 bg-sci-wifi inline-block"></span> Vazão Wi-Fi 7
+            </span>
+            <span class="flex items-center gap-1.5 text-sci-nru">
+              <span class="w-3 h-0.5 bg-sci-nru inline-block"></span> Vazão 5G NR-U
+            </span>
+            <span class="flex items-center gap-1.5 text-rose-400">
+              <span class="w-3 h-0.5 bg-rose-400 inline-block"></span> Colisão MAC (%)
+            </span>
+          </div>
+        </div>
+
+        <div class="w-full h-[185px] sm:h-[205px] bg-[#050913] rounded-xl border border-sci-border overflow-hidden">
+          <canvas id="canvas-sweep" class="w-full h-full block"></canvas>
+        </div>
+      </div>
+
+      <!-- PAINEL DE MÉTRICAS CIENTÍFICAS (11 KPIs EM TEMPO REAL) -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2">
+        <div class="bg-sci-panel border border-sci-border rounded-xl p-2.5">
+          <div id="kpi-lbl-guard" class="text-[10px] text-slate-400 truncate">Banda Guarda / Sobrep.</div>
+          <div id="kpi-val-guard" class="text-xs sm:text-sm font-mono font-bold text-white mt-0.5">0 MHz</div>
+        </div>
+
+        <div class="bg-sci-panel border border-sci-border rounded-xl p-2.5">
+          <div id="kpi-lbl-pl" class="text-[10px] text-slate-400 truncate">Perda Percurso (FSPL+BEL)</div>
+          <div id="kpi-val-pl" class="text-xs sm:text-sm font-mono font-bold text-sci-ok mt-0.5">58.1 dB</div>
+        </div>
+
+        <div class="bg-sci-panel border border-sci-border rounded-xl p-2.5">
+          <div id="kpi-lbl-i5g" class="text-[10px] text-slate-400 truncate">Interf. I (5G → Wi-Fi)</div>
+          <div id="kpi-val-i5g" class="text-xs sm:text-sm font-mono font-bold text-sci-nru mt-0.5">-69.8 dBm</div>
+        </div>
+
+        <div class="bg-sci-panel border border-sci-border rounded-xl p-2.5">
+          <div id="kpi-lbl-iwifi" class="text-[10px] text-slate-400 truncate">Interf. I (Wi-Fi → 5G)</div>
+          <div id="kpi-val-iwifi" class="text-xs sm:text-sm font-mono font-bold text-sci-wifi mt-0.5">-59.8 dBm</div>
+        </div>
+
+        <div class="bg-sci-panel border border-sci-border rounded-xl p-2.5">
+          <div id="kpi-lbl-sinr-wifi" class="text-[10px] text-slate-400 truncate">SINR Efetivo Wi-Fi 7</div>
+          <div id="kpi-val-sinr-wifi" class="text-xs sm:text-sm font-mono font-bold text-sci-wifi mt-0.5">24.2 dB</div>
+        </div>
+
+        <div class="bg-sci-panel border border-sci-border rounded-xl p-2.5">
+          <div id="kpi-lbl-sinr-nru" class="text-[10px] text-slate-400 truncate">SINR Efetivo 5G NR-U</div>
+          <div id="kpi-val-sinr-nru" class="text-xs sm:text-sm font-mono font-bold text-sci-nru mt-0.5">18.4 dB</div>
+        </div>
+
+        <div class="bg-sci-panel border border-sci-border rounded-xl p-2.5">
+          <div id="kpi-lbl-air-wifi" class="text-[10px] text-slate-400 truncate">Airtime TX Wi-Fi 7</div>
+          <div id="kpi-val-air-wifi" class="text-xs sm:text-sm font-mono font-bold text-sci-wifi mt-0.5">78.0 %</div>
+        </div>
+
+        <div class="bg-sci-panel border border-sci-border rounded-xl p-2.5">
+          <div id="kpi-lbl-air-nru" class="text-[10px] text-slate-400 truncate">Airtime TX 5G NR-U</div>
+          <div id="kpi-val-air-nru" class="text-xs sm:text-sm font-mono font-bold text-sci-nru mt-0.5">76.0 %</div>
+        </div>
+
+        <div class="bg-sci-panel border border-sci-border rounded-xl p-2.5">
+          <div id="kpi-lbl-coll" class="text-[10px] text-slate-400 truncate">Taxa de Colisão MAC</div>
+          <div id="kpi-val-coll" class="text-xs sm:text-sm font-mono font-bold text-rose-400 mt-0.5">2.1 %</div>
+        </div>
+
+        <div class="bg-sci-panel border border-sci-border rounded-xl p-2.5">
+          <div id="kpi-lbl-tput-wifi" class="text-[10px] text-slate-400 truncate">Vazão Est. Wi-Fi 7</div>
+          <div id="kpi-val-tput-wifi" class="text-xs sm:text-sm font-mono font-bold text-sci-wifi mt-0.5">1140 Mbps</div>
+        </div>
+
+        <div class="bg-sci-panel border border-sci-border rounded-xl p-2.5 sm:col-span-2">
+          <div id="kpi-lbl-tput-nru" class="text-[10px] text-slate-400 truncate">Vazão Est. 5G NR-U</div>
+          <div id="kpi-val-tput-nru" class="text-xs sm:text-sm font-mono font-bold text-sci-nru mt-0.5">485 Mbps</div>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <script>
+    /**
+     * ============================================================================
+     * Simulador Visual de Coexistência em 6 GHz — Borda 6425 MHz & Contenção LBT
+     * INATEL • Iniciação Científica em Engenharia de Telecomunicações
+     * ============================================================================
+     */
+
+    // Canais centrais padronizados IEEE 802.11be na faixa de 6 GHz (5925 - 7125 MHz)
+    const WIFI_6GHZ_CHANNELS = {
+      20: [
+        { ch: 5, freq: 5975, psc: true }, { ch: 21, freq: 6055, psc: true }, { ch: 37, freq: 6135, psc: true },
+        { ch: 53, freq: 6215, psc: true }, { ch: 69, freq: 6295, psc: true }, { ch: 85, freq: 6375, psc: true },
+        { ch: 93, freq: 6415, psc: false }, { ch: 101, freq: 6455, psc: true }, { ch: 117, freq: 6535, psc: true },
+        { ch: 133, freq: 6615, psc: true }, { ch: 149, freq: 6695, psc: true }, { ch: 165, freq: 6775, psc: true },
+        { ch: 181, freq: 6855, psc: true }, { ch: 197, freq: 6935, psc: true }, { ch: 213, freq: 7015, psc: true }
+      ],
+      40: [
+        { ch: 3, freq: 5965, psc: false }, { ch: 19, freq: 6045, psc: false }, { ch: 35, freq: 6125, psc: false },
+        { ch: 51, freq: 6205, psc: false }, { ch: 67, freq: 6285, psc: false }, { ch: 83, freq: 6365, psc: false },
+        { ch: 91, freq: 6405, psc: false }, { ch: 99, freq: 6445, psc: false }, { ch: 115, freq: 6525, psc: false },
+        { ch: 131, freq: 6605, psc: false }, { ch: 147, freq: 6685, psc: false }, { ch: 163, freq: 6765, psc: false },
+        { ch: 179, freq: 6845, psc: false }, { ch: 195, freq: 6925, psc: false }, { ch: 211, freq: 7005, psc: false }
+      ],
+      80: [
+        { ch: 7, freq: 5985, psc: false }, { ch: 23, freq: 6065, psc: false }, { ch: 39, freq: 6145, psc: false },
+        { ch: 55, freq: 6225, psc: false }, { ch: 71, freq: 6305, psc: false }, { ch: 87, freq: 6385, psc: false },
+        { ch: 103, freq: 6465, psc: false }, { ch: 119, freq: 6545, psc: false }, { ch: 135, freq: 6625, psc: false },
+        { ch: 151, freq: 6705, psc: false }, { ch: 167, freq: 6785, psc: false }, { ch: 183, freq: 6865, psc: false },
+        { ch: 199, freq: 6945, psc: false }, { ch: 215, freq: 7025, psc: false }
+      ],
+      160: [
+        { ch: 15, freq: 6025, psc: false }, { ch: 47, freq: 6185, psc: false }, { ch: 79, freq: 6345, psc: false },
+        { ch: 111, freq: 6505, psc: false }, { ch: 143, freq: 6665, psc: false }, { ch: 175, freq: 6825, psc: false },
+        { ch: 207, freq: 6985, psc: false }
+      ],
+      320: [
+        { ch: 31, freq: 6105, psc: false }, { ch: 63, freq: 6265, psc: false }, { ch: 95, freq: 6425, psc: false },
+        { ch: 127, freq: 6585, psc: false }, { ch: 159, freq: 6745, psc: false }, { ch: 191, freq: 6905, psc: false }
+      ]
+    };
+
+    // RBs típicos 5G NR-U (SCS 30 kHz) por largura de banda
+    const NRU_RB_MAP = { 10: 24, 20: 51, 40: 106, 50: 133, 60: 162, 80: 217, 100: 273 };
+
+    const STATE = {
+      lang: 'pt', // 'pt' | 'en'
+      figureMode: false,
+      activePreset: 'border6425',
+      wifi: {
+        freq: 6345,
+        bw: 160,
+        eirp: 36,
+        aclr: 38,
+        ed: -62,
+        anatelLimit: true
+      },
+      nru: {
+        freq: 6475,
+        bw: 100,
+        eirp: 26,
+        aclr: 35,
+        ed: -62,
+        lbtMode: 'cat4' // 'cat4' | 'cat2' | 'off'
+      },
+      phy: {
+        dist: 3,
+        bel: 0,
+        fsActive: false
+      },
+      simTimeUs: 0,
+      macEvents: {
+        wifi: [],
+        nru: [],
+        collisions: []
+      },
+      metrics: {}
+    };
+
+    const I18N = {
+      pt: {
+        inst: 'INICIAÇÃO CIENTÍFICA • INATEL • ENGENHARIA DE TELECOMUNICAÇÕES',
+        title: 'Simulador Visual de Coexistência em 6 GHz (Borda 6425 MHz & Contenção LBT)',
+        subtitle: 'Análise PHY/MAC: Wi-Fi 7 (IEEE 802.11be + OpenAFC) vs. 5G NR-U (Amarisoft Callbox Advanced & E64)',
+        figBtn: 'Modo Figura (LaTeX)',
+        figBtnActive: 'Sair do Modo Figura',
+        exportPng: 'Exportar PNG (HD)',
+        exportCsv: 'Exportar CSV',
+        presetsLbl: 'Cenários:',
+        p1: '1. Borda Limpa 6425 MHz (160 vs 100 MHz)',
+        p2: '2. Sobreposição Parcial (320 vs 100 MHz)',
+        p3: '3. Co-Canal Calibrado (LBT -62 dBm)',
+        p4: '4. Hidden Node / Limiar Descalibrado (-52 dBm)',
+        lblCenterFreq: 'Freq. Central (5935–7115 MHz, passo 1 MHz)',
+        lblBw: 'Largura de Banda (BW)',
+        lblWifiChan: 'Canal Central 6 GHz (PSC / Padrão)',
+        anatelLbl: 'Limite Anatel ≤ 6425 MHz',
+        lblLbtMode: 'Mecanismo de Acesso ao Canal (LBT)',
+        lblDist: 'Distância OTA',
+        lblBel: 'Parede / BEL',
+        fsChk: 'Ativar Enlace Incumbente FS (6425 MHz) com Proteção OpenAFC',
+        diagTitle: 'Diagnóstico Físico (PHY) & Acesso ao Meio (MAC)',
+        chart1Title: '1. Analisador de Espectro 6 GHz em Tempo Real (5925 – 7125 MHz)',
+        chart1Sub: 'Sub-bandas U-NII-5 a U-NII-8, fronteira regulatória em 6425 MHz, saias ACLR e limiares ED',
+        chart2Title: '2. Linha do Tempo de Contenção de Canal MAC / PHY (Janela 2000 µs)',
+        chart2Sub: 'Osciloscópio lógico sincronizado: EDCA (Wi-Fi 7) vs. LBT Cat 4 / Cat 2 (5G NR-U)',
+        chart3Title: '3. Curva de Varredura Espectral (Vazão Agregada & Colisões vs. Fc 5G NR-U)',
+        chart3Sub: 'Caracterização paramétrica completa através da borda de 6425 MHz (marcador verde = ponto atual)',
+        borderTag: 'Fronteira Regulatória 6425 MHz / Anatel & CEPT',
+        fsTag: 'INCUMBENTE FS (6425 MHz) • ZONA PROTEGIDA OPENAFC',
+        hiddenTag: 'COLISÃO / HIDDEN NODE',
+        kGuard: 'Banda Guarda / Sobrep.',
+        kPl: 'Perda Percurso (FSPL+BEL)',
+        kI5g: 'Interf. I (5G → Wi-Fi)',
+        kIwifi: 'Interf. I (Wi-Fi → 5G)',
+        kSinrW: 'SINR Efetivo Wi-Fi 7',
+        kSinrN: 'SINR Efetivo 5G NR-U',
+        kAirW: 'Airtime TX Wi-Fi 7',
+        kAirN: 'Airtime TX 5G NR-U',
+        kColl: 'Taxa de Colisão MAC',
+        kTputW: 'Vazão Est. Wi-Fi 7',
+        kTputN: 'Vazão Est. 5G NR-U'
+      },
+      en: {
+        inst: 'UNDERGRADUATE RESEARCH • INATEL • TELECOMMUNICATIONS ENGINEERING',
+        title: '6 GHz Coexistence Visual Simulator (6425 MHz Edge & LBT Contention)',
+        subtitle: 'PHY/MAC Analysis: Wi-Fi 7 (IEEE 802.11be + OpenAFC) vs. 5G NR-U (Amarisoft Callbox Advanced & E64)',
+        figBtn: 'Figure Mode (LaTeX)',
+        figBtnActive: 'Exit Figure Mode',
+        exportPng: 'Export PNG (HD)',
+        exportCsv: 'Export CSV',
+        presetsLbl: 'Scenarios:',
+        p1: '1. Clean 6425 MHz Edge (160 vs 100 MHz)',
+        p2: '2. Partial Overlap (320 vs 100 MHz)',
+        p3: '3. Calibrated Co-Channel (LBT -62 dBm)',
+        p4: '4. Hidden Node / Miscalibrated ED (-52 dBm)',
+        lblCenterFreq: 'Center Freq. (5935–7115 MHz, 1 MHz step)',
+        lblBw: 'Bandwidth (BW)',
+        lblWifiChan: '6 GHz Center Channel (PSC / Std)',
+        anatelLbl: 'Anatel Limit ≤ 6425 MHz',
+        lblLbtMode: 'Channel Access Mechanism (LBT)',
+        lblDist: 'OTA Distance',
+        lblBel: 'Wall / BEL Loss',
+        fsChk: 'Enable FS Incumbent Link (6425 MHz) with OpenAFC Protection',
+        diagTitle: 'Physical (PHY) & Medium Access (MAC) Diagnosis',
+        chart1Title: '1. Real-Time 6 GHz Spectrum Analyzer (5925 – 7125 MHz)',
+        chart1Sub: 'U-NII-5 to U-NII-8 sub-bands, 6425 MHz regulatory boundary, ACLR skirts & ED thresholds',
+        chart2Title: '2. MAC / PHY Channel Contention Timeline (2000 µs Window)',
+        chart2Sub: 'Synchronized logic analyzer: EDCA (Wi-Fi 7) vs. LBT Cat 4 / Cat 2 (5G NR-U)',
+        chart3Title: '3. Spectral Sweep Curve (Throughput & Collisions vs. 5G NR-U Fc)',
+        chart3Sub: 'Full parametric characterization across the 6425 MHz boundary (green marker = operating point)',
+        borderTag: '6425 MHz Regulatory Boundary / Anatel & CEPT',
+        fsTag: 'FS INCUMBENT (6425 MHz) • OPENAFC PROTECTED ZONE',
+        hiddenTag: 'COLLISION / HIDDEN NODE',
+        kGuard: 'Guard / Overlap BW',
+        kPl: 'Total Path Loss (FSPL+BEL)',
+        kI5g: 'Interf. I (5G → Wi-Fi)',
+        kIwifi: 'Interf. I (Wi-Fi → 5G)',
+        kSinrW: 'Effective SINR Wi-Fi 7',
+        kSinrN: 'Effective SINR 5G NR-U',
+        kAirW: 'Wi-Fi 7 TX Airtime',
+        kAirN: '5G NR-U TX Airtime',
+        kColl: 'MAC Collision Rate',
+        kTputW: 'Est. Wi-Fi 7 Throughput',
+        kTputN: 'Est. 5G NR-U Throughput'
+      }
+    };
+
+    function showToast(msg) {
+      const el = document.getElementById('toast-msg');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    // Cálculo físico puro para qualquer frequência central Fc do 5G NR-U (usado na simulação e na varredura)
+    function evaluatePointPhysics(customNruFreq) {
+      const w = STATE.wifi;
+      const n = STATE.nru;
+      const p = STATE.phy;
+      const testNruFreq = customNruFreq !== undefined ? customNruFreq : n.freq;
+
+      let effectiveWifiFreq = w.freq;
+      let effectiveWifiBw = w.bw;
+      let effectiveWifiEirp = w.eirp;
+      let openAfcRelocated = false;
+
+      if (p.fsActive) {
+        const wLow = w.freq - w.bw / 2;
+        const wHigh = w.freq + w.bw / 2;
+        if (wHigh > 6385 && wLow < 6465) {
+          openAfcRelocated = true;
+          effectiveWifiBw = Math.min(w.bw, 160);
+          effectiveWifiFreq = effectiveWifiBw === 160 ? 6185 : 6305;
+          effectiveWifiEirp = Math.min(w.eirp, 36);
+        }
+      }
+
+      const wLow = effectiveWifiFreq - effectiveWifiBw / 2;
+      const wHigh = effectiveWifiFreq + effectiveWifiBw / 2;
+      const nLow = testNruFreq - n.bw / 2;
+      const nHigh = testNruFreq + n.bw / 2;
+
+      const guardMHz = Math.max(nLow - wHigh, wLow - nHigh);
+
+      const fMean = (effectiveWifiFreq + testNruFreq) / 2;
+      const fspl = 20 * Math.log10(Math.max(1, p.dist)) + 20 * Math.log10(fMean) - 27.55;
+      const totalPathLoss = fspl + p.bel;
+
+      const overlapMHz = Math.max(0, Math.min(wHigh, nHigh) - Math.max(wLow, nLow));
+      const overlapRatioWifi = overlapMHz / effectiveWifiBw;
+      const overlapRatioNru = overlapMHz / n.bw;
+
+      const guardPenalty = guardMHz > 0 ? Math.min(28, guardMHz * 0.35) : 0;
+      const couplingNruToWifiDb = overlapRatioWifi > 0.02
+        ? 10 * Math.log10(overlapRatioWifi)
+        : -(n.aclr + guardPenalty);
+
+      const couplingWifiToNruDb = overlapRatioNru > 0.02
+        ? 10 * Math.log10(overlapRatioNru)
+        : -(w.aclr + guardPenalty);
+
+      const i5gToWifi = n.eirp - totalPathLoss + couplingNruToWifiDb;
+      const iWifiTo5g = effectiveWifiEirp - totalPathLoss + couplingWifiToNruDb;
+
+      const noiseFloorWifi = -174 + 10 * Math.log10(effectiveWifiBw * 1e6) + 7;
+      const noiseFloorNru = -174 + 10 * Math.log10(n.bw * 1e6) + 6;
+
+      const rxSignalWifi = effectiveWifiEirp - 70;
+      const rxSignalNru = n.eirp - 67;
+
+      const linNoisePlusInterfWifi = Math.pow(10, noiseFloorWifi / 10) + Math.pow(10, i5gToWifi / 10);
+      const linNoisePlusInterfNru = Math.pow(10, noiseFloorNru / 10) + Math.pow(10, iWifiTo5g / 10);
+
+      const sinrWifi = rxSignalWifi - 10 * Math.log10(linNoisePlusInterfWifi);
+      const sinrNru = rxSignalNru - 10 * Math.log10(linNoisePlusInterfNru);
+
+      const wifiDetects5g = i5gToWifi >= w.ed;
+      const nruDetectsWifi = (n.lbtMode !== 'off') && (iWifiTo5g >= n.ed);
+
+      let airtimeWifi = 86;
+      let airtimeNru = 84;
+      let collisionRate = 1.2;
+
+      if (overlapMHz > 0 || guardMHz <= 10) {
+        if (n.lbtMode === 'off') {
+          airtimeNru = 96;
+          airtimeWifi = wifiDetects5g ? 14 : 78;
+          collisionRate = wifiDetects5g ? 6.5 : 44.0;
+        } else if (wifiDetects5g && nruDetectsWifi) {
+          const edSensFactor = Math.max(0, (-62 - Math.min(w.ed, n.ed)) * 0.4);
+          airtimeWifi = Math.max(34, 49 - edSensFactor);
+          airtimeNru = Math.max(34, 48 - edSensFactor);
+          collisionRate = Math.max(2.2, 6.8 - edSensFactor * 0.25);
+        } else if (!wifiDetects5g && !nruDetectsWifi && overlapMHz > 0) {
+          airtimeWifi = 82;
+          airtimeNru = 80;
+          collisionRate = 38.5;
+        } else {
+          airtimeWifi = wifiDetects5g ? 32 : 79;
+          airtimeNru = nruDetectsWifi ? 30 : 78;
+          collisionRate = 16.4;
+        }
+      }
+
+      const seWifi = Math.max(0.45, Math.min(9.0, Math.log2(1 + Math.pow(10, Math.max(-5, sinrWifi) / 10)) * 0.86));
+      const seNru = Math.max(0.35, Math.min(6.3, Math.log2(1 + Math.pow(10, Math.max(-5, sinrNru) / 10)) * 0.74));
+
+      const tputWifi = Math.round(effectiveWifiBw * seWifi * (airtimeWifi / 100) * (1 - collisionRate / 120));
+      const tputNru = Math.round(n.bw * seNru * (airtimeNru / 100) * (1 - collisionRate / 120));
+
+      return {
+        effectiveWifiFreq,
+        effectiveWifiBw,
+        effectiveWifiEirp,
+        openAfcRelocated,
+        wLow,
+        wHigh,
+        nLow,
+        nHigh,
+        guardMHz,
+        overlapMHz,
+        totalPathLoss,
+        i5gToWifi,
+        iWifiTo5g,
+        sinrWifi,
+        sinrNru,
+        wifiDetects5g,
+        nruDetectsWifi,
+        airtimeWifi,
+        airtimeNru,
+        collisionRate,
+        tputWifi,
+        tputNru
+      };
+    }
+
+    // Cálculo físico principal e atualização da UI
+    function computeCoexistencePhysics() {
+      const n = STATE.nru;
+      const minNruFc = 5925 + n.bw / 2;
+      const maxNruFc = 7125 - n.bw / 2;
+      if (n.freq < minNruFc) n.freq = minNruFc;
+      if (n.freq > maxNruFc) n.freq = maxNruFc;
+      document.getElementById('in-nru-freq').value = n.freq;
+
+      STATE.metrics = evaluatePointPhysics(n.freq);
+
+      rebuildDeterministicMacTimeline();
+      updateUiReadouts();
+      renderSweepCurveCanvas();
+    }
+
+    // Popula canais centrais válidos de 6 GHz conforme a largura de banda e trava regulatória Anatel
+    function populateWifiChannels(preserveFreq = true) {
+      const bw = STATE.wifi.bw;
+      const limitAnatel = STATE.wifi.anatelLimit;
+      const allChans = WIFI_6GHZ_CHANNELS[bw] || WIFI_6GHZ_CHANNELS[160];
+
+      const filtered = limitAnatel
+        ? allChans.filter(c => (c.freq + bw / 2) <= 6425)
+        : allChans;
+
+      const listToUse = filtered.length > 0 ? filtered : allChans;
+      const sel = document.getElementById('in-wifi-channel');
+      sel.innerHTML = '';
+
+      listToUse.forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = c.freq;
+        const pscMark = c.psc ? ' [PSC]' : '';
+        opt.textContent = `Ch ${c.ch} • ${c.freq} MHz${pscMark}`;
+        sel.appendChild(opt);
+      });
+
+      if (preserveFreq && listToUse.some(c => c.freq === STATE.wifi.freq)) {
+        sel.value = String(STATE.wifi.freq);
+      } else {
+        // Escolhe o canal mais alto permitido abaixo de 6425 MHz por padrão
+        const chosen = listToUse[listToUse.length - 1];
+        STATE.wifi.freq = chosen.freq;
+        sel.value = String(chosen.freq);
+      }
+
+      updateBwPillsStyle();
+    }
+
+    function updateBwPillsStyle() {
+      document.querySelectorAll('.wbw-pill').forEach(btn => {
+        const bw = Number(btn.getAttribute('data-wbw'));
+        const active = bw === STATE.wifi.bw;
+        btn.className = active
+          ? 'wbw-pill py-1 rounded-lg text-[11px] font-mono font-bold bg-sky-600 border border-sky-400 text-white cursor-pointer'
+          : 'wbw-pill py-1 rounded-lg text-[11px] font-mono font-semibold bg-sci-bg border border-sci-border text-slate-300 hover:text-white cursor-pointer';
+      });
+
+      document.querySelectorAll('.nbw-pill').forEach(btn => {
+        const bw = Number(btn.getAttribute('data-nbw'));
+        const active = bw === STATE.nru.bw;
+        btn.className = active
+          ? 'nbw-pill py-1 rounded-lg text-[10px] font-mono font-bold bg-amber-600 border border-amber-400 text-white cursor-pointer'
+          : 'nbw-pill py-1 rounded-lg text-[10px] font-mono font-semibold bg-sci-bg border border-sci-border text-slate-300 hover:text-white cursor-pointer';
+      });
+    }
+
+    // Constrói a janela determinística de 2000 µs (2 ms) para o osciloscópio lógico MAC/PHY
+    function rebuildDeterministicMacTimeline() {
+      const m = STATE.metrics;
+      const wifiBlocks = [];
+      const nruBlocks = [];
+      const collisions = [];
+
+      const totalUs = 2000;
+      let t = 0;
+      let seed = Math.round(m.effectiveWifiFreq + STATE.nru.freq + STATE.wifi.ed * -3 + STATE.nru.ed * -5);
+      const pseudoRand = () => {
+        seed = (seed * 1664525 + 1013904223) % 4294967296;
+        return seed / 4294967296;
+      };
+
+      if (m.overlapMHz === 0 && m.guardMHz > 10 && !m.wifiDetects5g && !m.nruDetectsWifi) {
+        // Operação ortogonal sem contenção mútua
+        while (t < totalUs) {
+          const bo = 36 + Math.round(pseudoRand() * 45);
+          wifiBlocks.push({ start: t, dur: bo, type: 'backoff' });
+          t += bo;
+          const ppdu = Math.min(totalUs - t, 340);
+          if (ppdu > 0) wifiBlocks.push({ start: t, dur: ppdu, type: 'tx' });
+          t += ppdu;
+        }
+        t = 15;
+        while (t < totalUs) {
+          const lbt = 43 + Math.round(pseudoRand() * 35);
+          nruBlocks.push({ start: t, dur: lbt, type: 'backoff' });
+          t += lbt;
+          const cot = Math.min(totalUs - t, 420);
+          if (cot > 0) nruBlocks.push({ start: t, dur: cot, type: 'tx' });
+          t += cot;
+        }
+      } else if (STATE.nru.lbtMode === 'off') {
+        // 5G NR-U sem LBT (Duty Cycle contínuo)
+        nruBlocks.push({ start: 0, dur: 940, type: 'tx' });
+        nruBlocks.push({ start: 940, dur: 60, type: 'backoff' });
+        nruBlocks.push({ start: 1000, dur: 940, type: 'tx' });
+
+        if (m.wifiDetects5g) {
+          wifiBlocks.push({ start: 0, dur: 940, type: 'busy' });
+          wifiBlocks.push({ start: 940, dur: 60, type: 'tx' });
+          wifiBlocks.push({ start: 1000, dur: 940, type: 'busy' });
+        } else {
+          // Wi-Fi não escuta o 5G (ex.: ED -52 dBm) e transmite em cima -> colisão contínua
+          wifiBlocks.push({ start: 80, dur: 460, type: 'tx' });
+          wifiBlocks.push({ start: 640, dur: 480, type: 'tx' });
+          wifiBlocks.push({ start: 1220, dur: 520, type: 'tx' });
+          collisions.push({ start: 80, dur: 460 }, { start: 640, dur: 300 }, { start: 1220, dur: 520 });
+        }
+      } else if (m.wifiDetects5g && m.nruDetectsWifi) {
+        // Contenção mútua saudável: quando um transmite, o outro entra em CCA/LBT Busy
+        let turn = 0;
+        while (t < totalUs) {
+          const bo = 45 + Math.round(pseudoRand() * 55);
+          if (turn % 2 === 0) {
+            wifiBlocks.push({ start: t, dur: bo, type: 'backoff' });
+            nruBlocks.push({ start: t, dur: bo, type: 'backoff' });
+            t += bo;
+            const dur = Math.min(totalUs - t, 310);
+            if (dur > 0) {
+              wifiBlocks.push({ start: t, dur, type: 'tx' });
+              nruBlocks.push({ start: t, dur, type: 'busy' });
+            }
+            t += dur;
+          } else {
+            wifiBlocks.push({ start: t, dur: bo, type: 'backoff' });
+            nruBlocks.push({ start: t, dur: bo, type: 'backoff' });
+            t += bo;
+            const dur = Math.min(totalUs - t, 360);
+            if (dur > 0) {
+              nruBlocks.push({ start: t, dur, type: 'tx' });
+              wifiBlocks.push({ start: t, dur, type: 'busy' });
+            }
+            t += dur;
+          }
+          turn++;
+        }
+      } else {
+        // Hidden Node / Limiar ED alto (-52 dBm) ou parede BEL: ambos transmitem sem deferir -> colisões
+        let tw = 20;
+        while (tw < totalUs) {
+          const bo = 40 + Math.round(pseudoRand() * 40);
+          wifiBlocks.push({ start: tw, dur: bo, type: 'backoff' });
+          tw += bo;
+          const dur = Math.min(totalUs - tw, 320);
+          if (dur > 0) wifiBlocks.push({ start: tw, dur, type: 'tx' });
+          tw += dur;
+        }
+        let tn = 90;
+        while (tn < totalUs) {
+          const bo = 45 + Math.round(pseudoRand() * 45);
+          nruBlocks.push({ start: tn, dur: bo, type: 'backoff' });
+          tn += bo;
+          const dur = Math.min(totalUs - tn, 380);
+          if (dur > 0) nruBlocks.push({ start: tn, dur, type: 'tx' });
+          tn += dur;
+        }
+
+        // Calcula interseções onde ambos estão em TX simultâneo
+        wifiBlocks.filter(b => b.type === 'tx').forEach(wb => {
+          nruBlocks.filter(b => b.type === 'tx').forEach(nb => {
+            const ovStart = Math.max(wb.start, nb.start);
+            const ovEnd = Math.min(wb.start + wb.dur, nb.start + nb.dur);
+            if (ovEnd > ovStart + 10) {
+              collisions.push({ start: ovStart, dur: ovEnd - ovStart });
+            }
+          });
+        });
+      }
+
+      STATE.macEvents = { wifi: wifiBlocks, nru: nruBlocks, collisions };
+    }
+
+    function updateUiReadouts() {
+      const m = STATE.metrics;
+      const w = STATE.wifi;
+      const n = STATE.nru;
+      const p = STATE.phy;
+
+      const subBandTag = m.wHigh <= 6425 ? 'U-NII-5' : 'U-NII-5/6';
+      document.getElementById('val-wifi-bw-tag').textContent = `${m.effectiveWifiBw} MHz (${subBandTag})`;
+      document.getElementById('val-wifi-eirp').textContent = `${m.effectiveWifiEirp} dBm`;
+      document.getElementById('val-wifi-aclr').textContent = `${w.aclr} dB`;
+      document.getElementById('val-wifi-ed').textContent = `${w.ed} dBm`;
+      document.getElementById('badge-wifi-band').textContent = `${m.wLow}–${m.wHigh} MHz`;
+
+      const rbCount = NRU_RB_MAP[n.bw] || Math.round(n.bw * 2.73);
+      document.getElementById('val-nru-bw-tag').textContent = `${n.bw} MHz (${rbCount} RBs)`;
+      document.getElementById('val-nru-freq').textContent = `${n.freq} MHz`;
+      document.getElementById('val-nru-eirp').textContent = `${n.eirp} dBm`;
+      document.getElementById('val-nru-aclr').textContent = `${n.aclr} dB`;
+      document.getElementById('val-nru-ed').textContent = `${n.ed} dBm`;
+      document.getElementById('badge-nru-band').textContent = `${m.nLow}–${m.nHigh} MHz`;
+
+      document.getElementById('val-phy-dist').textContent = `${p.dist} m`;
+      document.getElementById('badge-pathloss').textContent = `PL: ${m.totalPathLoss.toFixed(1)} dB`;
+
+      const guardTxt = m.overlapMHz > 0
+        ? `${STATE.lang === 'pt' ? 'Sobrep.' : 'Overlap'} ${m.overlapMHz.toFixed(0)} MHz`
+        : `${m.guardMHz.toFixed(0)} MHz`;
+      document.getElementById('kpi-val-guard').textContent = guardTxt;
+      document.getElementById('kpi-val-pl').textContent = `${m.totalPathLoss.toFixed(1)} dB`;
+      document.getElementById('kpi-val-i5g').textContent = `${m.i5gToWifi.toFixed(1)} dBm`;
+      document.getElementById('kpi-val-iwifi').textContent = `${m.iWifiTo5g.toFixed(1)} dBm`;
+      document.getElementById('kpi-val-sinr-wifi').textContent = `${m.sinrWifi.toFixed(1)} dB`;
+      document.getElementById('kpi-val-sinr-nru').textContent = `${m.sinrNru.toFixed(1)} dB`;
+      document.getElementById('kpi-val-air-wifi').textContent = `${m.airtimeWifi.toFixed(1)} %`;
+      document.getElementById('kpi-val-air-nru').textContent = `${m.airtimeNru.toFixed(1)} %`;
+      document.getElementById('kpi-val-coll').textContent = `${m.collisionRate.toFixed(1)} %`;
+      document.getElementById('kpi-val-tput-wifi').textContent = `${m.tputWifi} Mbps`;
+      document.getElementById('kpi-val-tput-nru').textContent = `${m.tputNru} Mbps`;
+
+      const diagEl = document.getElementById('txt-diag-body');
+      if (STATE.lang === 'pt') {
+        if (p.fsActive && m.openAfcRelocated) {
+          diagEl.innerHTML = `<strong class="text-rose-400">Proteção OpenAFC Ativada:</strong> Enlace micro-ondas incumbente FS em 6425 MHz detectado. O OpenAFC deslocou o Wi-Fi 7 para <strong>${m.effectiveWifiFreq} MHz (${m.effectiveWifiBw} MHz)</strong> preservando 36 dBm EIRP sem invadir a borda.`;
+        } else if (m.overlapMHz > 0 && !m.wifiDetects5g && !m.nruDetectsWifi) {
+          diagEl.innerHTML = `<strong class="text-rose-400">Nó Oculto / Limiar ED Descalibrado:</strong> Sobreposição de <strong>${m.overlapMHz} MHz</strong> com interferência abaixo dos limiares CCA/LBT (${w.ed} / ${n.ed} dBm). Ambos transmitem simultaneamente gerando <strong>${m.collisionRate.toFixed(1)}% de colisões</strong>.`;
+        } else if (m.overlapMHz > 0) {
+          diagEl.innerHTML = `<strong class="text-sky-300">Sobreposição Espectral (${m.overlapMHz} MHz) com Contenção:</strong> Os receptores detectam energia acima do limiar ED (${w.ed} / ${n.ed} dBm) e acionam deferimento CCA/LBT Busy, dividindo o airtime (<strong>${m.airtimeWifi.toFixed(0)}% Wi-Fi 7</strong> / <strong>${m.airtimeNru.toFixed(0)}% 5G NR-U</strong>).`;
+        } else {
+          diagEl.innerHTML = `<strong class="text-amber-300">Operação Adjacente na Borda de 6425 MHz:</strong> Wi-Fi 7 (${m.effectiveWifiBw} MHz) e 5G NR-U (${n.bw} MHz) operam com guarda de ${m.guardMHz} MHz; o acoplamento residual vem exclusivamente das saias ACLR (${w.aclr}/${n.aclr} dB).`;
+        }
+      } else {
+        if (p.fsActive && m.openAfcRelocated) {
+          diagEl.innerHTML = `<strong class="text-rose-400">OpenAFC Protection Triggered:</strong> Incumbent FS microwave link at 6425 MHz detected. OpenAFC relocated Wi-Fi 7 to <strong>${m.effectiveWifiFreq} MHz (${m.effectiveWifiBw} MHz)</strong> preserving 36 dBm EIRP.`;
+        } else if (m.overlapMHz > 0 && !m.wifiDetects5g && !m.nruDetectsWifi) {
+          diagEl.innerHTML = `<strong class="text-rose-400">Hidden Node / Miscalibrated ED:</strong> <strong>${m.overlapMHz} MHz</strong> spectral overlap with interference below CCA/LBT thresholds (${w.ed} / ${n.ed} dBm), causing simultaneous transmissions and <strong>${m.collisionRate.toFixed(1)}% MAC collisions</strong>.`;
+        } else if (m.overlapMHz > 0) {
+          diagEl.innerHTML = `<strong class="text-sky-300">Spectral Overlap (${m.overlapMHz} MHz) with Contention:</strong> Both radios sense energy above ED thresholds (${w.ed} / ${n.ed} dBm) and trigger CCA/LBT Busy deferral, sharing airtime (<strong>${m.airtimeWifi.toFixed(0)}% Wi-Fi 7</strong> / <strong>${m.airtimeNru.toFixed(0)}% 5G NR-U</strong>).`;
+        } else {
+          diagEl.innerHTML = `<strong class="text-amber-300">Adjacent Operation at 6425 MHz Edge:</strong> Wi-Fi 7 (${m.effectiveWifiBw} MHz) and 5G NR-U (${n.bw} MHz) operate with ${m.guardMHz} MHz guard band; residual coupling comes solely from ACLR skirts (${w.aclr}/${n.aclr} dB).`;
+        }
+      }
+    }
+
+    // ============================================================================
+    // RENDERIZAÇÃO DO GRÁFICO 3: CURVA DE VARREDURA PARAMÉTRICA (5925 - 7125 MHz)
+    // ============================================================================
+    function renderSweepCurveCanvas() {
+      const canvas = document.getElementById('canvas-sweep');
+      if (!canvas) return;
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+
+      if (canvas.width !== Math.floor(rect.width * dpr) || canvas.height !== Math.floor(rect.height * dpr)) {
+        canvas.width = Math.floor(rect.width * dpr);
+        canvas.height = Math.floor(rect.height * dpr);
+      }
+
+      const ctx = canvas.getContext('2d');
+      ctx.save();
+      ctx.scale(dpr, dpr);
+
+      const W = rect.width;
+      const H = rect.height;
+      const padL = 48;
+      const padR = 42;
+      const padT = 18;
+      const padB = 24;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+
+      const fMin = 5925;
+      const fMax = 7125;
+      const fSpan = fMax - fMin;
+
+      const halfBw = STATE.nru.bw / 2;
+      const sweepStart = fMin + halfBw;
+      const sweepEnd = fMax - halfBw;
+
+      const points = [];
+      let maxTput = 500;
+      for (let f = sweepStart; f <= sweepEnd; f += 5) {
+        const res = evaluatePointPhysics(f);
+        points.push({ f, tputW: res.tputWifi, tputN: res.tputNru, coll: res.collisionRate });
+        if (res.tputWifi > maxTput) maxTput = res.tputWifi;
+        if (res.tputNru > maxTput) maxTput = res.tputNru;
+      }
+      maxTput = Math.ceil(maxTput / 250) * 250;
+
+      const toX = (f) => padL + ((f - fMin) / fSpan) * plotW;
+      const toYTput = (mbps) => padT + ((maxTput - mbps) / maxTput) * plotH;
+      const toYColl = (pct) => padT + ((50 - Math.min(50, pct)) / 50) * plotH;
+
+      ctx.fillStyle = '#050913';
+      ctx.fillRect(0, 0, W, H);
+
+      // Grade horizontal + Eixo Y Esquerdo (Mbps) + Eixo Y Direito (Colisão %)
+      ctx.strokeStyle = 'rgba(34, 49, 77, 0.6)';
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 4; i++) {
+        const y = padT + (plotH / 4) * i;
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(W - padR, y);
+        ctx.stroke();
+
+        const valMbps = Math.round(maxTput * (1 - i / 4));
+        ctx.fillStyle = '#64748b';
+        ctx.font = '9.5px JetBrains Mono, monospace';
+        ctx.fillText(`${valMbps}`, 6, y + 3);
+
+        const valColl = Math.round(50 * (1 - i / 4));
+        ctx.fillStyle = '#fb7185';
+        ctx.fillText(`${valColl}%`, W - padR + 6, y + 3);
+      }
+
+      // Linha de referência da borda em 6425 MHz
+      const x6425 = toX(6425);
+      ctx.save();
+      ctx.strokeStyle = 'rgba(226, 232, 240, 0.5)';
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(x6425, padT);
+      ctx.lineTo(x6425, padT + plotH);
+      ctx.stroke();
+      ctx.restore();
+
+      // Curva Colisão MAC (%)
+      ctx.strokeStyle = '#fb7185';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      points.forEach((pt, i) => {
+        const x = toX(pt.f);
+        const y = toYColl(pt.coll);
+        i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+
+      // Curva Vazão 5G NR-U (Mbps)
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      points.forEach((pt, i) => {
+        const x = toX(pt.f);
+        const y = toYTput(pt.tputN);
+        i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+
+      // Curva Vazão Wi-Fi 7 (Mbps)
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      points.forEach((pt, i) => {
+        const x = toX(pt.f);
+        const y = toYTput(pt.tputW);
+        i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+
+      // Marcador vertical do ponto de operação atual (Fc 5G NR-U)
+      const xCur = toX(STATE.nru.freq);
+      ctx.strokeStyle = '#10b981';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(xCur, padT);
+      ctx.lineTo(xCur, padT + plotH);
+      ctx.stroke();
+
+      // Pontos destacados no cursor atual
+      const m = STATE.metrics;
+      [
+        { y: toYTput(m.tputWifi), color: '#38bdf8' },
+        { y: toYTput(m.tputNru), color: '#f59e0b' },
+        { y: toYColl(m.collisionRate), color: '#fb7185' }
+      ].forEach(dot => {
+        ctx.fillStyle = dot.color;
+        ctx.beginPath();
+        ctx.arc(xCur, dot.y, 4, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Eixo X
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '9.5px JetBrains Mono, monospace';
+      [5925, 6175, 6425, 6675, 6925, 7125].forEach(freqTick => {
+        ctx.fillText(`${freqTick}`, toX(freqTick) - 14, H - 6);
+      });
+
+      ctx.restore();
+    }
+
+    // Exporta imagem PNG composta de alta resolução contendo os 3 gráficos para LaTeX
+    function exportHighResFigurePng() {
+      const c1 = document.getElementById('canvas-spectrum');
+      const c2 = document.getElementById('canvas-mac');
+      const c3 = document.getElementById('canvas-sweep');
+      if (!c1 || !c2 || !c3) return;
+
+      const pad = 28;
+      const gap = 22;
+      const headerH = 74;
+      const outW = Math.max(c1.width, c2.width, c3.width) + pad * 2;
+      const outH = headerH + c1.height + c2.height + c3.height + gap * 2 + pad;
+
+      const outCanvas = document.createElement('canvas');
+      outCanvas.width = outW;
+      outCanvas.height = outH;
+      const ctx = outCanvas.getContext('2d');
+
+      ctx.fillStyle = '#060b14';
+      ctx.fillRect(0, 0, outW, outH);
+
+      const m = STATE.metrics;
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = 'bold 20px JetBrains Mono, monospace';
+      ctx.fillText('INATEL • COEXISTÊNCIA 6 GHz: WI-FI 7 (802.11be) vs. 5G NR-U', pad, 34);
+
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '16px JetBrains Mono, monospace';
+      ctx.fillText(
+        `Wi-Fi 7: ${m.effectiveWifiFreq} MHz (${m.effectiveWifiBw} MHz) | 5G NR-U: ${STATE.nru.freq} MHz (${STATE.nru.bw} MHz) | SINR: ${m.sinrWifi.toFixed(1)}/${m.sinrNru.toFixed(1)} dB | Vazão: ${m.tputWifi}/${m.tputNru} Mbps`,
+        pad,
+        58
+      );
+
+      let curY = headerH;
+      [c1, c2, c3].forEach(cv => {
+        ctx.drawImage(cv, pad, curY, outW - pad * 2, cv.height);
+        ctx.strokeStyle = '#22314d';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(pad, curY, outW - pad * 2, cv.height);
+        curY += cv.height + gap;
+      });
+
+      const a = document.createElement('a');
+      a.href = outCanvas.toDataURL('image/png');
+      a.download = `figura_coexistencia_6ghz_${STATE.activePreset}.png`;
+      a.click();
+      showToast(STATE.lang === 'pt' ? 'Figura PNG (HD) exportada com os 3 gráficos!' : 'HD PNG figure exported with all 3 plots!');
+    }
+
+    // ============================================================================
+    // PRESETS, TRADUÇÃO PT/EN, MODO FIGURA E EXPORTAÇÃO CSV
+    // ============================================================================
+    function applyPreset(presetKey) {
+      STATE.activePreset = presetKey;
+
+      if (presetKey === 'border6425') {
+        STATE.wifi = { freq: 6345, bw: 160, eirp: 36, aclr: 38, ed: -62, anatelLimit: true };
+        STATE.nru = { freq: 6475, bw: 100, eirp: 26, aclr: 35, ed: -62, lbtMode: 'cat4' };
+        STATE.phy = { dist: 3, bel: 0, fsActive: false };
+      } else if (presetKey === 'overlap320') {
+        STATE.wifi = { freq: 6265, bw: 320, eirp: 36, aclr: 38, ed: -62, anatelLimit: true };
+        STATE.nru = { freq: 6425, bw: 100, eirp: 26, aclr: 35, ed: -62, lbtMode: 'cat4' };
+        STATE.phy = { dist: 4, bel: 0, fsActive: false };
+      } else if (presetKey === 'cochannelCalibrated') {
+        STATE.wifi = { freq: 6345, bw: 160, eirp: 36, aclr: 40, ed: -62, anatelLimit: true };
+        STATE.nru = { freq: 6345, bw: 80, eirp: 26, aclr: 38, ed: -62, lbtMode: 'cat4' };
+        STATE.phy = { dist: 5, bel: 0, fsActive: false };
+      } else if (presetKey === 'hiddenNode') {
+        STATE.wifi = { freq: 6345, bw: 160, eirp: 30, aclr: 40, ed: -52, anatelLimit: true };
+        STATE.nru = { freq: 6345, bw: 80, eirp: 24, aclr: 38, ed: -52, lbtMode: 'cat4' };
+        STATE.phy = { dist: 14, bel: 10, fsActive: false };
+      }
+
+      syncControlsFromState();
+      populateWifiChannels(true);
+      updatePresetButtons();
+      computeCoexistencePhysics();
+    }
+
+    function syncControlsFromState() {
+      document.getElementById('in-anatel-limit').checked = STATE.wifi.anatelLimit;
+      document.getElementById('in-wifi-eirp').value = STATE.wifi.eirp;
+      document.getElementById('in-wifi-aclr').value = STATE.wifi.aclr;
+      document.getElementById('in-wifi-ed').value = STATE.wifi.ed;
+
+      document.getElementById('in-nru-freq').value = STATE.nru.freq;
+      document.getElementById('in-nru-eirp').value = STATE.nru.eirp;
+      document.getElementById('in-nru-aclr').value = STATE.nru.aclr;
+      document.getElementById('in-nru-ed').value = STATE.nru.ed;
+      document.getElementById('in-nru-lbt-mode').value = STATE.nru.lbtMode;
+
+      document.getElementById('in-phy-dist').value = STATE.phy.dist;
+      document.getElementById('in-phy-bel').value = STATE.phy.bel;
+      document.getElementById('in-fs-active').checked = STATE.phy.fsActive;
+      updateBwPillsStyle();
+    }
+
+    function updatePresetButtons() {
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        const isAct = btn.getAttribute('data-preset') === STATE.activePreset;
+        btn.className = isAct
+          ? 'preset-btn px-2.5 py-1 rounded-lg bg-sky-600 text-white text-xs font-semibold border border-sky-400/50 transition cursor-pointer'
+          : 'preset-btn px-2.5 py-1 rounded-lg bg-sci-card hover:bg-slate-800 text-slate-200 text-xs font-medium border border-sci-border transition cursor-pointer';
+      });
+    }
+
+    function applyLanguage() {
+      const L = I18N[STATE.lang];
+      document.getElementById('txt-inst').textContent = L.inst;
+      document.getElementById('txt-title').textContent = L.title;
+      document.getElementById('txt-subtitle').textContent = L.subtitle;
+      document.getElementById('btn-figure-mode').textContent = STATE.figureMode ? L.figBtnActive : L.figBtn;
+      document.getElementById('btn-export-png').textContent = L.exportPng;
+      document.getElementById('btn-export-csv').textContent = L.exportCsv;
+      document.getElementById('txt-presets-lbl').textContent = L.presetsLbl;
+
+      const pBtns = document.querySelectorAll('.preset-btn');
+      if (pBtns[0]) pBtns[0].textContent = L.p1;
+      if (pBtns[1]) pBtns[1].textContent = L.p2;
+      if (pBtns[2]) pBtns[2].textContent = L.p3;
+      if (pBtns[3]) pBtns[3].textContent = L.p4;
+
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const k = el.getAttribute('data-i18n');
+        if (L[k]) el.textContent = L[k];
+      });
+
+      document.getElementById('txt-anatel-lbl').textContent = L.anatelLbl;
+      document.getElementById('txt-fs-chk').textContent = L.fsChk;
+      document.getElementById('txt-diag-title').textContent = L.diagTitle;
+      document.getElementById('chart1-title').textContent = L.chart1Title;
+      document.getElementById('chart1-sub').textContent = L.chart1Sub;
+      document.getElementById('chart2-title').textContent = L.chart2Title;
+      document.getElementById('chart2-sub').textContent = L.chart2Sub;
+      document.getElementById('chart3-title').textContent = L.chart3Title;
+      document.getElementById('chart3-sub').textContent = L.chart3Sub;
+
+      document.getElementById('kpi-lbl-guard').textContent = L.kGuard;
+      document.getElementById('kpi-lbl-pl').textContent = L.kPl;
+      document.getElementById('kpi-lbl-i5g').textContent = L.kI5g;
+      document.getElementById('kpi-lbl-iwifi').textContent = L.kIwifi;
+      document.getElementById('kpi-lbl-sinr-wifi').textContent = L.kSinrW;
+      document.getElementById('kpi-lbl-sinr-nru').textContent = L.kSinrN;
+      document.getElementById('kpi-lbl-air-wifi').textContent = L.kAirW;
+      document.getElementById('kpi-lbl-air-nru').textContent = L.kAirN;
+      document.getElementById('kpi-lbl-coll').textContent = L.kColl;
+      document.getElementById('kpi-lbl-tput-wifi').textContent = L.kTputW;
+      document.getElementById('kpi-lbl-tput-nru').textContent = L.kTputN;
+
+      const snapBtn = document.getElementById('btn-snap-border-nru');
+      if (snapBtn) {
+        snapBtn.textContent = STATE.lang === 'pt'
+          ? '⚡ Encostar Borda Inferior em 6425 MHz'
+          : '⚡ Snap Lower Edge to 6425 MHz';
+      }
+
+      updateUiReadouts();
+    }
+
+    // ============================================================================
+    // RENDERIZAÇÃO DO GRÁFICO 1: ANALISADOR DE ESPECTRO 6 GHz (5925 - 7125 MHz)
+    // ============================================================================
+    function renderSpectrumCanvas(nowMs) {
+      const canvas = document.getElementById('canvas-spectrum');
+      if (!canvas) return;
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+
+      if (canvas.width !== Math.floor(rect.width * dpr) || canvas.height !== Math.floor(rect.height * dpr)) {
+        canvas.width = Math.floor(rect.width * dpr);
+        canvas.height = Math.floor(rect.height * dpr);
+      }
+
+      const ctx = canvas.getContext('2d');
+      ctx.save();
+      ctx.scale(dpr, dpr);
+
+      const W = rect.width;
+      const H = rect.height;
+      const padL = 46;
+      const padR = 16;
+      const padT = 24;
+      const padB = 26;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+
+      const fMin = 5925;
+      const fMax = 7125;
+      const fSpan = fMax - fMin;
+      const dbMin = -110;
+      const dbMax = -20;
+      const dbSpan = dbMax - dbMin;
+
+      const toX = (f) => padL + ((f - fMin) / fSpan) * plotW;
+      const toY = (db) => padT + ((dbMax - Math.max(dbMin, Math.min(dbMax, db))) / dbSpan) * plotH;
+
+      ctx.fillStyle = '#050913';
+      ctx.fillRect(0, 0, W, H);
+
+      // Sub-bandas U-NII-5 a U-NII-8
+      const subBands = [
+        { name: 'U-NII-5 (5925–6425)', f1: 5925, f2: 6425, fill: 'rgba(56, 189, 248, 0.04)' },
+        { name: 'U-NII-6', f1: 6425, f2: 6525, fill: 'rgba(245, 158, 11, 0.05)' },
+        { name: 'U-NII-7', f1: 6525, f2: 6875, fill: 'rgba(245, 158, 11, 0.025)' },
+        { name: 'U-NII-8', f1: 6875, f2: 7125, fill: 'rgba(245, 158, 11, 0.04)' }
+      ];
+      subBands.forEach(sb => {
+        const x1 = toX(sb.f1);
+        const x2 = toX(sb.f2);
+        ctx.fillStyle = sb.fill;
+        ctx.fillRect(x1, padT, x2 - x1, plotH);
+        ctx.fillStyle = '#64748b';
+        ctx.font = '9.5px JetBrains Mono, monospace';
+        ctx.fillText(sb.name, x1 + 6, padT + 12);
+      });
+
+      // Grade horizontal dBm
+      ctx.strokeStyle = 'rgba(34, 49, 77, 0.65)';
+      ctx.lineWidth = 1;
+      for (let db = -100; db <= -30; db += 10) {
+        const y = toY(db);
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(W - padR, y);
+        ctx.stroke();
+
+        ctx.fillStyle = '#64748b';
+        ctx.font = '9.5px JetBrains Mono, monospace';
+        ctx.fillText(`${db}`, 8, y + 3);
+      }
+
+      const m = STATE.metrics;
+      const w = STATE.wifi;
+      const n = STATE.nru;
+
+      // Destaque de sobreposição espectral
+      if (m.overlapMHz > 0) {
+        const ovX1 = toX(Math.max(m.wLow, m.nLow));
+        const ovX2 = toX(Math.min(m.wHigh, m.nHigh));
+        ctx.fillStyle = 'rgba(239, 68, 68, 0.22)';
+        ctx.fillRect(ovX1, padT, ovX2 - ovX1, plotH);
+        ctx.strokeStyle = 'rgba(248, 113, 113, 0.7)';
+        ctx.strokeRect(ovX1, padT, ovX2 - ovX1, plotH);
+      }
+
+      // Enlace incumbente FS (6425 MHz)
+      if (STATE.phy.fsActive) {
+        const xFs1 = toX(6405);
+        const xFs2 = toX(6445);
+        ctx.fillStyle = 'rgba(244, 63, 94, 0.25)';
+        ctx.fillRect(xFs1, padT, xFs2 - xFs1, plotH);
+        ctx.strokeStyle = '#fb7185';
+        ctx.strokeRect(xFs1, padT, xFs2 - xFs1, plotH);
+        ctx.fillStyle = '#fda4af';
+        ctx.font = 'bold 9.5px JetBrains Mono, monospace';
+        ctx.fillText(I18N[STATE.lang].fsTag, xFs1 - 75, padT + 26);
+      }
+
+      // Fronteira Regulatória 6425 MHz
+      const x6425 = toX(6425);
+      ctx.save();
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.moveTo(x6425, padT);
+      ctx.lineTo(x6425, padT + plotH);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = 'bold 9.5px JetBrains Mono, monospace';
+      ctx.fillText('6425 MHz', x6425 + 5, padT + plotH - 8);
+
+      // Função de máscara PSD + saias ACLR
+      const psdAt = (f, fc, bw, peakDb, aclrDb) => {
+        const half = bw / 2;
+        const dist = Math.abs(f - fc);
+        if (dist <= half * 0.92) return peakDb;
+        if (dist <= half) {
+          const t = (dist - half * 0.92) / (half * 0.08);
+          return peakDb - t * 6;
+        }
+        const outside = dist - half;
+        const skirt = peakDb - aclrDb - outside * 0.42;
+        return Math.max(-108, skirt);
+      };
+
+      const wifiPeakDb = -34 - (36 - m.effectiveWifiEirp) * 0.7;
+      const nruPeakDb = -36 - (33 - n.eirp) * 0.7;
+      const tAnim = (nowMs || 0) * 0.008;
+
+      // Traço PSD Wi-Fi 7
+      ctx.strokeStyle = '#38bdf8';
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(padL, toY(dbMin));
+      for (let px = 0; px <= plotW; px += 3) {
+        const f = fMin + (px / plotW) * fSpan;
+        const ripple = Math.sin(px * 0.27 + tAnim) * 1.1 + Math.cos(px * 0.11 - tAnim * 0.7) * 0.9;
+        const val = Math.max(-106 + ripple, psdAt(f, m.effectiveWifiFreq, m.effectiveWifiBw, wifiPeakDb, w.aclr) + ripple * 0.7);
+        ctx.lineTo(padL + px, toY(val));
+      }
+      ctx.lineTo(padL + plotW, toY(dbMin));
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Traço PSD 5G NR-U
+      ctx.strokeStyle = '#f59e0b';
+      ctx.fillStyle = 'rgba(245, 158, 11, 0.16)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(padL, toY(dbMin));
+      for (let px = 0; px <= plotW; px += 3) {
+        const f = fMin + (px / plotW) * fSpan;
+        const ripple = Math.cos(px * 0.31 - tAnim * 1.1) * 1.1 + Math.sin(px * 0.13 + tAnim) * 0.9;
+        const val = Math.max(-106 + ripple, psdAt(f, n.freq, n.bw, nruPeakDb, n.aclr) + ripple * 0.7);
+        ctx.lineTo(padL + px, toY(val));
+      }
+      ctx.lineTo(padL + plotW, toY(dbMin));
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Linhas dos Limiares CCA-ED (Wi-Fi) e LBT-ED (5G NR-U)
+      const drawEdLine = (dbVal, color, label, xOffset) => {
+        const y = toY(dbVal);
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.2;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(W - padR, y);
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.fillStyle = color;
+        ctx.font = '9px JetBrains Mono, monospace';
+        ctx.fillText(label, padL + xOffset, y - 3);
+      };
+
+      drawEdLine(w.ed, '#38bdf8', `CCA-ED ${w.ed} dBm`, 8);
+      drawEdLine(n.ed, '#f59e0b', `LBT-ED ${n.ed} dBm`, 135);
+
+      // Eixo X
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '9.5px JetBrains Mono, monospace';
+      [5925, 6175, 6425, 6675, 6925, 7125].forEach(freqTick => {
+        ctx.fillText(`${freqTick}`, toX(freqTick) - 14, H - 7);
+      });
+
+      ctx.restore();
+    }
+
+    // ============================================================================
+    // RENDERIZAÇÃO DO GRÁFICO 2: LINHA DO TEMPO DE CONTENÇÃO MAC / PHY (2000 µs)
+    // ============================================================================
+    function renderMacTimelineCanvas(dtMs) {
+      const canvas = document.getElementById('canvas-mac');
+      if (!canvas) return;
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+
+      if (canvas.width !== Math.floor(rect.width * dpr) || canvas.height !== Math.floor(rect.height * dpr)) {
+        canvas.width = Math.floor(rect.width * dpr);
+        canvas.height = Math.floor(rect.height * dpr);
+      }
+
+      STATE.simTimeUs = (STATE.simTimeUs + (dtMs || 16) * 14) % 2000;
+
+      const ctx = canvas.getContext('2d');
+      ctx.save();
+      ctx.scale(dpr, dpr);
+
+      const W = rect.width;
+      const H = rect.height;
+      const padL = 78;
+      const padR = 16;
+      const padT = 18;
+      const padB = 26;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+      const totalUs = 2000;
+
+      const toX = (us) => padL + (us / totalUs) * plotW;
+
+      ctx.fillStyle = '#050913';
+      ctx.fillRect(0, 0, W, H);
+
+      // Grade vertical de tempo (a cada 250 µs)
+      ctx.strokeStyle = 'rgba(34, 49, 77, 0.6)';
+      ctx.lineWidth = 1;
+      for (let us = 0; us <= totalUs; us += 250) {
+        const x = toX(us);
+        ctx.beginPath();
+        ctx.moveTo(x, padT);
+        ctx.lineTo(x, padT + plotH);
+        ctx.stroke();
+
+        ctx.fillStyle = '#64748b';
+        ctx.font = '9px JetBrains Mono, monospace';
+        ctx.fillText(`${us}µs`, x - 12, H - 7);
+      }
+
+      const laneH = (plotH - 22) / 2;
+      const yWifi = padT + 4;
+      const yNru = padT + laneH + 16;
+
+      // Rótulos das trilhas
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = 'bold 10px JetBrains Mono, monospace';
+      ctx.fillText('Wi-Fi 7', 10, yWifi + laneH * 0.45);
+      ctx.fillStyle = '#64748b';
+      ctx.font = '8.5px JetBrains Mono, monospace';
+      ctx.fillText('802.11be', 10, yWifi + laneH * 0.72);
+
+      ctx.fillStyle = '#f59e0b';
+      ctx.font = 'bold 10px JetBrains Mono, monospace';
+      ctx.fillText('5G NR-U', 10, yNru + laneH * 0.45);
+      ctx.fillStyle = '#64748b';
+      ctx.font = '8.5px JetBrains Mono, monospace';
+      ctx.fillText(`LBT ${STATE.nru.lbtMode.toUpperCase()}`, 10, yNru + laneH * 0.72);
+
+      const drawTrack = (blocks, yTop, txColor, txBorder) => {
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.7)';
+        ctx.fillRect(padL, yTop, plotW, laneH);
+        ctx.strokeStyle = '#1e293b';
+        ctx.strokeRect(padL, yTop, plotW, laneH);
+
+        blocks.forEach(b => {
+          const x = toX(b.start);
+          const w = Math.max(2, (b.dur / totalUs) * plotW);
+          if (b.type === 'tx') {
+            ctx.fillStyle = txColor;
+            ctx.fillRect(x, yTop + 4, w, laneH - 8);
+            ctx.strokeStyle = txBorder;
+            ctx.strokeRect(x, yTop + 4, w, laneH - 8);
+          } else if (b.type === 'busy') {
+            ctx.fillStyle = 'rgba(100, 116, 139, 0.35)';
+            ctx.fillRect(x, yTop + 8, w, laneH - 16);
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.6)';
+            ctx.strokeRect(x, yTop + 8, w, laneH - 16);
+          } else {
+            ctx.fillStyle = 'rgba(30, 41, 59, 0.45)';
+            ctx.fillRect(x, yTop + laneH * 0.35, w, laneH * 0.3);
+          }
+        });
+      };
+
+      drawTrack(STATE.macEvents.wifi, yWifi, 'rgba(56, 189, 248, 0.75)', '#7dd3fc');
+      drawTrack(STATE.macEvents.nru, yNru, 'rgba(245, 158, 11, 0.75)', '#fcd34d');
+
+      // Zonas de Colisão MAC
+      STATE.macEvents.collisions.forEach(col => {
+        const x = toX(col.start);
+        const w = Math.max(3, (col.dur / totalUs) * plotW);
+        ctx.fillStyle = 'rgba(239, 68, 68, 0.32)';
+        ctx.fillRect(x, yWifi, w, yNru + laneH - yWifi);
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 1.4;
+        ctx.strokeRect(x, yWifi, w, yNru + laneH - yWifi);
+      });
+
+      // Cursor de varredura temporal
+      const xScan = toX(STATE.simTimeUs);
+      ctx.strokeStyle = 'rgba(16, 185, 129, 0.8)';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(xScan, padT);
+      ctx.lineTo(xScan, padT + plotH);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function exportMetricsCsv() {
+      const m = STATE.metrics;
+      const headers = [
+        'preset', 'wifi_freq_mhz', 'wifi_bw_mhz', 'wifi_eirp_dbm', 'wifi_aclr_db', 'wifi_cca_ed_dbm',
+        'nru_freq_mhz', 'nru_bw_mhz', 'nru_eirp_dbm', 'nru_aclr_db', 'nru_lbt_ed_dbm', 'nru_lbt_mode',
+        'distance_m', 'wall_bel_db', 'fs_incumbent_active', 'guard_band_mhz', 'total_path_loss_db',
+        'interf_5g_to_wifi_dbm', 'interf_wifi_to_5g_dbm', 'sinr_wifi_db', 'sinr_nru_db',
+        'airtime_wifi_pct', 'airtime_nru_pct', 'collision_rate_pct', 'throughput_wifi_mbps', 'throughput_nru_mbps'
+      ];
+      const row = [
+        STATE.activePreset, m.effectiveWifiFreq, m.effectiveWifiBw, m.effectiveWifiEirp, STATE.wifi.aclr, STATE.wifi.ed,
+        STATE.nru.freq, STATE.nru.bw, STATE.nru.eirp, STATE.nru.aclr, STATE.nru.ed, STATE.nru.lbtMode,
+        STATE.phy.dist, STATE.phy.bel, STATE.phy.fsActive, m.guardMHz.toFixed(1), m.totalPathLoss.toFixed(2),
+        m.i5gToWifi.toFixed(2), m.iWifiTo5g.toFixed(2), m.sinrWifi.toFixed(2), m.sinrNru.toFixed(2),
+        m.airtimeWifi.toFixed(1), m.airtimeNru.toFixed(1), m.collisionRate.toFixed(1), m.tputWifi, m.tputNru
+      ];
+
+      const csv = `${headers.join(',')}\n${row.join(',')}\n`;
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `coexistencia_6ghz_${STATE.activePreset}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(STATE.lang === 'pt' ? 'Arquivo CSV exportado com sucesso!' : 'CSV file exported successfully!');
+    }
+
+    // ============================================================================
+    // INICIALIZAÇÃO E LOOP DE ANIMAÇÃO
+    // ============================================================================
+    window.onload = function () {
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => applyPreset(btn.getAttribute('data-preset')));
+      });
+
+      document.getElementById('btn-figure-mode').addEventListener('click', () => {
+        STATE.figureMode = !STATE.figureMode;
+        document.body.classList.toggle('figure-mode', STATE.figureMode);
+        applyLanguage();
+        renderSweepCurveCanvas();
+      });
+
+      document.getElementById('btn-export-png').addEventListener('click', exportHighResFigurePng);
+
+      document.getElementById('btn-lang-toggle').addEventListener('click', () => {
+        STATE.lang = STATE.lang === 'pt' ? 'en' : 'pt';
+        applyLanguage();
+      });
+
+      document.getElementById('btn-export-csv').addEventListener('click', exportMetricsCsv);
+
+      // Listeners dos botões rápidos de largura de banda (Wi-Fi 7: 20..320 MHz)
+      document.querySelectorAll('.wbw-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          STATE.wifi.bw = Number(btn.getAttribute('data-wbw'));
+          populateWifiChannels(true);
+          computeCoexistencePhysics();
+        });
+      });
+
+      // Listeners dos botões rápidos de largura de banda (5G NR-U: 10..100 MHz)
+      document.querySelectorAll('.nbw-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          STATE.nru.bw = Number(btn.getAttribute('data-nbw'));
+          updateBwPillsStyle();
+          computeCoexistencePhysics();
+        });
+      });
+
+      document.getElementById('in-wifi-channel').addEventListener('change', (e) => {
+        STATE.wifi.freq = Number(e.target.value);
+        computeCoexistencePhysics();
+      });
+
+      document.getElementById('in-anatel-limit').addEventListener('change', (e) => {
+        STATE.wifi.anatelLimit = e.target.checked;
+        populateWifiChannels(true);
+        computeCoexistencePhysics();
+      });
+
+      // Listeners dos sliders e selects
+      const bindInput = (id, targetObj, prop, isNum = true) => {
+        document.getElementById(id).addEventListener('input', (e) => {
+          targetObj[prop] = isNum ? Number(e.target.value) : e.target.value;
+          computeCoexistencePhysics();
+        });
+      };
+
+      bindInput('in-wifi-eirp', STATE.wifi, 'eirp');
+      bindInput('in-wifi-aclr', STATE.wifi, 'aclr');
+      bindInput('in-wifi-ed', STATE.wifi, 'ed');
+
+      bindInput('in-nru-freq', STATE.nru, 'freq');
+      bindInput('in-nru-eirp', STATE.nru, 'eirp');
+      bindInput('in-nru-aclr', STATE.nru, 'aclr');
+      bindInput('in-nru-ed', STATE.nru, 'ed');
+      bindInput('in-nru-lbt-mode', STATE.nru, 'lbtMode', false);
+
+      bindInput('in-phy-dist', STATE.phy, 'dist');
+      bindInput('in-phy-bel', STATE.phy, 'bel');
+
+      document.getElementById('btn-snap-border-nru').addEventListener('click', () => {
+        STATE.nru.freq = 6425 + STATE.nru.bw / 2;
+        computeCoexistencePhysics();
+        showToast(
+          STATE.lang === 'pt'
+            ? `5G NR-U encostado em 6425 MHz (Fc = ${STATE.nru.freq} MHz, faixa ${6425}–${6425 + STATE.nru.bw} MHz)`
+            : `5G NR-U snapped to 6425 MHz edge (Fc = ${STATE.nru.freq} MHz)`
+        );
+      });
+
+      document.getElementById('in-fs-active').addEventListener('change', (e) => {
+        STATE.phy.fsActive = e.target.checked;
+        computeCoexistencePhysics();
+      });
+
+      window.addEventListener('resize', () => {
+        renderSweepCurveCanvas();
+      });
+
+      applyPreset('border6425');
+
+      let lastFrame = performance.now();
+      function animationLoop(now) {
+        const dt = Math.min(60, now - lastFrame);
+        lastFrame = now;
+        renderSpectrumCanvas(now);
+        renderMacTimelineCanvas(dt);
+        requestAnimationFrame(animationLoop);
+      }
+      requestAnimationFrame(animationLoop);
+    };
+  </script>
+</body>
+</html>
